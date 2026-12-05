@@ -1,0 +1,36 @@
+# данные и тяжёлые артефакты (в S3/локальных зонах, не в git)
+data/
+raw/
+artifacts/
+models/
+reports/figures/*.png
+
+# архивы и веса
+*.zip
+*.tar
+*.gz
+*.onnx
+*.pt
+*.ckpt
+*.pth
+
+# секреты
+.env
+*_key.json
+*.pem
+
+# python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+*.egg-info/
+
+# IDE / OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# логи
+*.log

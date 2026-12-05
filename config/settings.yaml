@@ -1,0 +1,82 @@
+project: brand-monitoring
+author: "Фамилия Имя"
+
+# ── Хранилище ───────────────────────────────────────────────────────────────
+s3:
+  endpoint: https://storage.yandexcloud.net
+  region: ru-central1
+  bucket: bm-<фамилия>-artifacts          # подставить имя бакета
+  zones:
+    raw_dump: raw/commons_dump
+    raw_candidates: raw/candidates
+    raw_off: raw/openfoodfacts
+    raw_public: raw/public_logos
+    raw_assets: raw/logo_assets
+    staged_dump: staged/dump_parsed
+    staged_candidates: staged/candidates_meta
+    staged_ocr: staged/ocr_meta
+    curated_images: curated/images
+    curated_meta: curated/metadata.parquet
+    curated_splits: curated/splits.parquet
+    synthetic_images: synthetic/shards
+    synthetic_meta: synthetic/meta.parquet
+    models: models
+    metrics: metrics
+
+# ── Политика лицензий ──────────────────────────────────────────────────────
+# strict  — только коммерчески безопасные лицензии (по умолчанию);
+# research — дополнительно CC BY-SA с флагом commercial_ok=False
+#           (переиспользование уже собранных 433 фото и CC BY-SA-фото OFF).
+license:
+  mode: strict
+  allowed_strict: ["CC0", "PD", "PD-textlogo", "PDM", "CC BY"]
+  allowed_research: ["CC0", "PD", "PD-textlogo", "PDM", "CC BY", "CC BY-SA"]
+  commercial_ok: ["CC0", "PD", "PD-textlogo", "PDM", "CC BY"]
+
+collect:
+  user_agent: "BrandMonitoring/1.0 (logo.ai@yandex.ru)"
+  min_width_px: 300
+  max_per_brand: 60
+  thumb_px: 1024
+
+openfoodfacts:
+  dump_url: "https://world.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz"
+  countries: ["South Africa", "Nigeria", "Kenya", "Egypt", "Ghana", "Morocco", "Tanzania", "Ethiopia"]
+  max_per_brand: 40
+  image_field: "image_front_url"            # основное фото упаковки
+
+# ── OCR-гейт и дедупликация ────────────────────────────────────────────────
+ocr:
+  min_text_height_px: 24                    # фикс «мелкого текста» из STATUS
+phash:
+  hamming_threshold: 8                      # кластер «один объект — ракурсы»
+
+# ── Сплиты (защита от утечки: разбиение по кластерам pHash) ────────────────
+splits:
+  train: 0.70
+  val: 0.15
+  test: 0.15
+  by: phash_cluster
+
+# ── Spark ───────────────────────────────────────────────────────────────────
+spark:
+  parquet_codec: zstd
+  shuffle_partitions: 64
+  local_tmp: "./tmp"
+
+# ── Модели ──────────────────────────────────────────────────────────────────
+models:
+  cls:
+    arch: convnext_tiny
+    img_size: 224
+    batch: 64
+    epochs_pretrain: 8
+    epochs_finetune: 12
+    lr: 3.0e-4
+  det:
+    arch: yolov8s
+    epochs_synthetic: 30
+    epochs_finetune: 15
+    img_size: 640
+  clip:
+    arch: ViT-B-32

@@ -1,0 +1,11 @@
+brand,aliases_regex,industry,country,deny_regex,search_hint
+Shoprite,"Shoprite|Shop Rite",retail,ZA,"Shoprite\s+(USA|Levittown)","intitle:Shoprite"
+Nando's,"Nando'?s",food,ZA,"","intitle:Nando's"
+Woolworths,"Woolworths",retail,ZA,"Woolworths\s+(UK|Group\s+\(US|Australia)","intitle:Woolworths"
+Makro,"Makro",retail,ZA,"Makro\s+(DE|Netherlands)","intitle:Makro"
+"Kenya Airways","Kenya\s+Airways",airline,KE,"","intitle:Kenya Airways"
+"Ethiopian Airlines","Ethiopian\s+Airlines",airline,ET,"","intitle:Ethiopian Airlines"
+MTN,MTN,telecom,ZA,"Mountain|MTN\s+(Dew|Nigeria\s+vs)","intitle:MTN"
+Telkom,"Telkom",telecom,ZA,"Telkom\s+(Indonesia|NL)","intitle:Telkom"
+Engen,"Engen",fuel,ZA,"Engen\s+(Germany|Bavaria)","intitle:Engen"
+FNB,"(FNB|First National Bank)",bank,ZA,"","intitle:FNB bank"
