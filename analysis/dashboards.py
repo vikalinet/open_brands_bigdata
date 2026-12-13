@@ -37,14 +37,24 @@ def fig_license_pie():
 
 
 def fig_training_curves():
-    # если данных обучения ещё нет — не создаём пустой PNG
+    # кривые из логов train_cls.py (собираются tools/brands/build_histories.py)
+    p = Path("data/metrics/histories.json")
+    if not p.exists():
+        plt.close()
+        return
+    data = json.loads(p.read_text(encoding="utf-8"))
+    series = {
+        "pretrain": "pretrain (product/logo)",
+        "finetune_off": "finetune: уличные + OFF",
+        "finetune_street": "finetune: только уличные",
+    }
     plotted = False
-    for stage in ("pretrain", "finetune"):
-        p = Path(f"data/metrics/cls_{stage}.json")
-        if not p.exists():
+    for key, label in series.items():
+        rows = data.get(key) or []
+        if not rows:
             continue
-        hist = pd.DataFrame(json.loads(p.read_text())["history"])
-        plt.plot(hist.epoch, hist.train_top1, label=f"cls {stage}")
+        hist = pd.DataFrame(rows)
+        plt.plot(hist["epoch"], hist["val_top1"], marker="o", label=label)
         plotted = True
     p = Path("data/metrics/clip_baseline.json")
     if p.exists():
@@ -54,7 +64,9 @@ def fig_training_curves():
     if not plotted:
         plt.close()
         return
-    plt.xlabel("epoch"); plt.ylabel("top-1"); plt.legend(); plt.title("Обучение")
+    plt.xlabel("эпоха"); plt.ylabel("top-1 на валидации")
+    plt.legend(); plt.title("Кривые обучения")
+    plt.tight_layout()
     plt.savefig(FIG / "training_curves.png", dpi=150)
     plt.close()
 
@@ -79,13 +91,15 @@ def fig_confusion_matrix():
     поэтому отдельный predictions.csv не нужен: второй прогон модели только
     ради картинки тратит десятки минут.
     """
-    p = Path("data/metrics/cls_finetune.json")
+    p = Path("data/metrics/cls_finetune_v2_off.json")
+    if not p.exists():
+        p = Path("data/metrics/cls_finetune.json")
     if not p.exists():
         return
     data = json.loads(p.read_text(encoding="utf-8"))
     test = data.get("test") or {}
-    cm = test.get("confusion_matrix")
-    labels = test.get("labels")
+    cm = test.get("confusion_matrix") or data.get("confusion_matrix")
+    labels = test.get("labels") or data.get("labels")
     if not cm or not labels:
         return
     df = pd.DataFrame(cm, index=labels, columns=labels)
@@ -195,7 +209,7 @@ def fig_etl_funnel():
     p = Path("data/metrics/pipeline_funnel.json")
     if not p.exists():
         return
-    steps = json.loads(p.read_text())
+    steps = json.loads(p.read_text(encoding="utf-8"))
     names = list(steps)
     values = [steps[k] for k in names]
     plt.figure(figsize=(9, 5))
@@ -211,7 +225,9 @@ def fig_etl_funnel():
 
 
 def fig_license_by_industry():
-    p = Path("data/curated/splits.parquet")
+    p = Path("data/curated/splits_v2.parquet")
+    if not p.exists():
+        p = Path("data/curated/splits.parquet")
     if not p.exists():
         return
     df = pd.read_parquet(p)
@@ -227,6 +243,32 @@ def fig_license_by_industry():
     plt.close()
 
 
+def fig_experiments_comparison():
+    """Сравнение всех прогонов классификатора по top-1 на тесте."""
+    p = Path("data/metrics/summary_results.json")
+    if not p.exists():
+        return
+    data = json.loads(p.read_text(encoding="utf-8"))
+    # clean-подмножество считается на другом (меньшем) тесте — в общее
+    # сравнение полных прогонов его не ставим
+    rows = [(e["name"], float(e["top1"]), int(e.get("classes", 0)))
+            for e in data["experiments"] if "clean" not in e["name"]]
+    rows.sort(key=lambda r: r[1])
+    names = [f"{n} ({c} кл.)" for n, _, c in rows]
+    values = [v for _, v, _ in rows]
+    plt.figure(figsize=(10, 5))
+    bars = plt.barh(names, values, color="#4c72b0")
+    plt.xlim(0, 1.0)
+    plt.xlabel("top-1 на тестовой выборке")
+    plt.title("Сравнение экспериментов классификатора")
+    for bar, value in zip(bars, values):
+        plt.text(value + 0.01, bar.get_y() + bar.get_height() / 2,
+                 f"{value:.3f}", va="center", fontsize=9)
+    plt.tight_layout()
+    plt.savefig(FIG / "experiments_comparison.png", dpi=150)
+    plt.close()
+
+
 FIGURES = [
     fig_candidates_per_brand,
     fig_license_pie,
@@ -239,6 +281,7 @@ FIGURES = [
     fig_brands_curated,
     fig_etl_funnel,
     fig_license_by_industry,
+    fig_experiments_comparison,
 ]
 
 
