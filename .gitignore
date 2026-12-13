@@ -42,3 +42,6 @@ Thumbs.db
 
 # release archives
 dist/
+
+# личные рабочие заметки (не для сдачи)
+notes/
