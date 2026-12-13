@@ -1,0 +1,88 @@
+# brand-monitoring — пакет для сдачи
+
+Проект: распознавание брендов по фотографиям на открытых данных.
+Big Data, декабрь 2026. Автор: Фамилия Имя.
+
+## Что в архивах
+
+### `brand_monitoring_dataset_v2.tar.gz` (~500 МБ)
+
+```
+curated/
+  images/              2118 WebP — уличный слой, партиции industry/brand
+  off_images/          1293 JPEG — полка (Open Food Facts), партиции brand
+  metadata.parquet/    метаданные партиционированные (industry=*)
+  splits_v2_rel.parquet  ГЛАВНЫЙ манифест: 3415 строк, относительные пути
+  splits.parquet       старая версия (только улица, 2122 строки)
+```
+
+Датасет слоя curated: улица (Wikimedia Commons) + полка (Open Food Facts).
+124 класса, 3415 фото. Сплиты: train 2394 / val 505 / test 516.
+
+**Используйте `splits_v2_rel.parquet`**, а не `splits_v2.parquet`:
+в нём пути относительные (`images/<industry>/<brand>/<name>.webp`,
+`off_images/<brand>/<code>.jpg`) и проверено, что все 3415 файлов существуют.
+Исходный `splits_v2.parquet` ссылался на абсолютные пути VPS
+(`/root/bm/...`) и вне сервера не работал.
+
+Поля манифеста: `file`, `brand`, `industry`, `license`, `commercial_ok`,
+`author`, `source_url`, `phash_cluster`, `width`, `height`, `split`, `code`.
+
+**Лицензии:** CC BY-SA 2565 (75,1%), PD 458 (13,4%), CC BY 238 (7,0%),
+CC0 154 (4,5%). Коммерчески пригодны 850 фото (`commercial_ok=true`).
+
+### `brand_monitoring_artifacts.tar.gz` (~50 МБ)
+
+```
+models/
+  checkpoint_efficientnet_b0_119cls.pt  финальная модель, 119 классов
+  checkpoint_pretrain.pt                pretrain-стадия (product/logo)
+  classes_119.json                      порядок классов для softmax
+metrics/       cls_finetune_v2_off.json, histories.json, dataset_stats.csv,
+               pipeline_funnel.json, summary_results.json и др.
+figures/       18 PNG: воронка, кривые, confusion matrix, лицензии
+report.md / report.docx / presentation.pptx
+```
+
+## Как воспроизвести
+
+```bash
+pip install -r requirements.txt
+
+# 1. ETL из исходных дампов (18,9 ГБ + 12,93 ГБ, скачиваются отдельно)
+python etl/01_parse_commons_dump.py --all-rows        # 151 024 555 строк, ~25 мин на 4 ядрах
+python etl/06_openfoodfacts.py --any-country --workers 8
+
+# 2. Сплиты и обучение
+python tools/brands/build_splits_v2.py
+python training/train_cls.py --stage pretrain --epochs 5
+python training/train_cls.py --stage finetune --epochs 12 \
+    --manifest data/curated/splits_v2.parquet
+
+# 3. Метрики и графики
+python training/clip_baseline.py --manifest data/curated/splits_v2.parquet
+python tools/brands/build_histories.py
+python analysis/dashboards.py
+```
+
+## Результаты (test)
+
+| Конфигурация | Классов | top-1 | top-5 | macro-F1 |
+|---|---|---|---|---|
+| CLIP ViT-B-32 zero-shot | 85 | 0,4707 | 0,6406 | — |
+| EfficientNet-B0, только улица | 113 | 0,5080 | 0,6656 | 0,3059 |
+| EfficientNet-B0, улица + OFF | 119 | 0,5156 | 0,6680 | 0,4041 |
+| то же, 30 чистых брендов | 38 | 0,5973 | 0,7651 | — |
+
+## Ограничения
+
+- Кластер Yandex Data Processing и бакет Object Storage не запускались:
+  требуется аккаунт с платёжными данными. Spark работал в `local[*]`
+  на 4 vCPU.
+- Детекция объектов (YOLO) и синтетические композиты в объём не вошли.
+- Метки уличного слоя частично шумные: 30 чистых / 17 смешанных /
+  17 шумных классов из 64; разметка в `config/brand_quality.json`.
+
+## Код
+
+https://github.com/vikalinet/open_brands_bigdata

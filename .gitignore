@@ -39,3 +39,6 @@ Thumbs.db
 
 # логи
 *.log
+
+# release archives
+dist/
