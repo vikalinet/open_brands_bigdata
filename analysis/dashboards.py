@@ -37,16 +37,23 @@ def fig_license_pie():
 
 
 def fig_training_curves():
+    # если данных обучения ещё нет — не создаём пустой PNG
+    plotted = False
     for stage in ("pretrain", "finetune"):
         p = Path(f"data/metrics/cls_{stage}.json")
         if not p.exists():
             continue
         hist = pd.DataFrame(json.loads(p.read_text())["history"])
         plt.plot(hist.epoch, hist.train_top1, label=f"cls {stage}")
+        plotted = True
     p = Path("data/metrics/clip_baseline.json")
     if p.exists():
         clip = json.loads(p.read_text())["top1"]
         plt.axhline(clip, ls="--", label=f"CLIP zero-shot top-1={clip:.2f}")
+        plotted = True
+    if not plotted:
+        plt.close()
+        return
     plt.xlabel("epoch"); plt.ylabel("top-1"); plt.legend(); plt.title("Обучение")
     plt.savefig(FIG / "training_curves.png", dpi=150)
     plt.close()
@@ -54,7 +61,10 @@ def fig_training_curves():
 
 def fig_spark_local_vs_cluster():
     # заполнить по факту прогонов: {"local": sec, "cluster": sec}
-    times = json.loads(Path("data/metrics/spark_times.json").read_text())
+    p = Path("data/metrics/spark_times.json")
+    if not p.exists():
+        return
+    times = json.loads(p.read_text())
     plt.figure(figsize=(5, 4))
     plt.bar(times.keys(), times.values(), color=["#c44e52", "#55a868"])
     plt.ylabel("секунды"); plt.title("Spark: один узел vs кластер")
@@ -63,26 +73,184 @@ def fig_spark_local_vs_cluster():
 
 
 def fig_confusion_matrix():
-    # требуется predictions.csv: file, y_true, y_pred (после eval)
-    p = Path("data/metrics/predictions.csv")
+    """Матрица ошибок из метрик обучения.
+
+    train_cls.py уже сохраняет confusion_matrix и labels в cls_finetune.json,
+    поэтому отдельный predictions.csv не нужен: второй прогон модели только
+    ради картинки тратит десятки минут.
+    """
+    p = Path("data/metrics/cls_finetune.json")
     if not p.exists():
         return
-    df = pd.read_csv(p)
-    top = df.y_true.value_counts().head(25).index
-    df = df[df.y_true.isin(top) & df.y_pred.isin(top)]
-    cm = pd.crosstab(df.y_true, df.y_pred)
+    data = json.loads(p.read_text(encoding="utf-8"))
+    test = data.get("test") or {}
+    cm = test.get("confusion_matrix")
+    labels = test.get("labels")
+    if not cm or not labels:
+        return
+    df = pd.DataFrame(cm, index=labels, columns=labels)
+    # 64 класса в один heatmap не читаются: оставляем 20 самых населённых
+    top = df.sum(axis=1).sort_values(ascending=False).head(20).index
+    df = df.loc[top, top]
     plt.figure(figsize=(12, 10))
-    sns.heatmap(cm, annot=True, fmt="d", cmap="Blues")
-    plt.title("Confusion matrix (top-25 брендов)")
+    sns.heatmap(df, annot=True, fmt="d", cmap="Blues", cbar=False,
+                annot_kws={"size": 7})
+    plt.title("Confusion matrix (20 самых населённых брендов, test)")
+    plt.xlabel("предсказано")
+    plt.ylabel("истинный бренд")
+    plt.xticks(rotation=45, ha="right", fontsize=8)
+    plt.yticks(fontsize=8)
     plt.tight_layout()
     plt.savefig(FIG / "confusion_matrix.png", dpi=150)
     plt.close()
 
 
+def fig_catalog_countries():
+    """Бренды каталога по странам — показывает охват открытых данных."""
+    p = Path("config/brands_catalog.csv")
+    if not p.exists():
+        return
+    df = pd.read_csv(p)
+    top = df["country"].value_counts().head(15)
+    plt.figure(figsize=(9, 5))
+    sns.barplot(x=top.values, y=top.index, color="#4c72b0")
+    plt.xlabel("брендов в каталоге")
+    plt.ylabel("страна (ISO)")
+    plt.title(f"Каталог брендов по странам (всего {len(df)})")
+    plt.tight_layout()
+    plt.savefig(FIG / "catalog_countries.png", dpi=150)
+    plt.close()
+
+
+def fig_catalog_industries():
+    p = Path("config/brands_catalog.csv")
+    if not p.exists():
+        return
+    df = pd.read_csv(p)
+    counts = df["industry"].value_counts()
+    plt.figure(figsize=(8, 6))
+    plt.pie(counts.values, labels=counts.index, autopct="%1.0f%%",
+            textprops={"fontsize": 9})
+    plt.title(f"Отрасли каталога ({len(df)} брендов)")
+    plt.tight_layout()
+    plt.savefig(FIG / "catalog_industries.png", dpi=150)
+    plt.close()
+
+
+def fig_image_sizes():
+    """Распределение разрешения собранных фото (сжатие/качество).
+
+    В манифесте width/height могут быть нулями (стадия 03 не запрашивала
+    `size` в iiprop), поэтому реальные размеры читаются из самих WebP:
+    это и есть фактическое разрешение финального датасета.
+    """
+    p = Path("data/curated/splits.parquet")
+    if not p.exists():
+        return
+    from PIL import Image
+
+    df = pd.read_parquet(p)
+    if df.empty:
+        return
+    dims = []
+    for row in df.itertuples():
+        try:
+            with Image.open(row.file) as im:
+                dims.append((im.width, im.height, row.split))
+        except Exception:
+            continue
+    if not dims:
+        return
+    dim_df = pd.DataFrame(dims, columns=["width", "height", "split"])
+    plt.figure(figsize=(7, 5))
+    sns.scatterplot(data=dim_df, x="width", y="height", hue="split", alpha=0.6)
+    plt.title("Разрешение фото в curated-датасете (после WebP q85)")
+    plt.xlabel("ширина, px")
+    plt.ylabel("высота, px")
+    plt.tight_layout()
+    plt.savefig(FIG / "image_sizes.png", dpi=150)
+    plt.close()
+
+
+def fig_brands_curated():
+    """Сколько фото на бренд после OCR-гейта — против дисбаланса классов."""
+    p = Path("data/curated/splits.parquet")
+    if not p.exists():
+        return
+    df = pd.read_parquet(p)
+    if df.empty or "brand" not in df.columns:
+        return
+    counts = df["brand"].value_counts().head(30)
+    plt.figure(figsize=(10, 8))
+    sns.barplot(x=counts.values, y=counts.index, color="#55a868")
+    plt.xlabel("фото"); plt.ylabel("бренд")
+    plt.title("Curated-датасет: фото на бренд (топ-30)")
+    plt.tight_layout()
+    plt.savefig(FIG / "brands_curated.png", dpi=150)
+    plt.close()
+
+
+def fig_etl_funnel():
+    """Воронка ETL: сколько строк/файлов остаётся на каждом этапе."""
+    p = Path("data/metrics/pipeline_funnel.json")
+    if not p.exists():
+        return
+    steps = json.loads(p.read_text())
+    names = list(steps)
+    values = [steps[k] for k in names]
+    plt.figure(figsize=(9, 5))
+    plt.barh(names[::-1], values[::-1], color="#c44e52")
+    plt.xscale("log")
+    plt.xlabel("строк/файлов (лог. шкала)")
+    plt.title("Воронка обработки данных")
+    for i, v in enumerate(values[::-1]):
+        plt.text(v, i, f" {v:,}", va="center", fontsize=9)
+    plt.tight_layout()
+    plt.savefig(FIG / "etl_funnel.png", dpi=150)
+    plt.close()
+
+
+def fig_license_by_industry():
+    p = Path("data/curated/splits.parquet")
+    if not p.exists():
+        return
+    df = pd.read_parquet(p)
+    if df.empty or not {"license", "industry"} <= set(df.columns):
+        return
+    ct = pd.crosstab(df["industry"], df["license"])
+    if ct.empty:
+        return
+    ct.plot(kind="barh", stacked=True, figsize=(9, 6), colormap="tab10")
+    plt.xlabel("фото"); plt.title("Лицензии по отраслям")
+    plt.tight_layout()
+    plt.savefig(FIG / "license_by_industry.png", dpi=150)
+    plt.close()
+
+
+FIGURES = [
+    fig_candidates_per_brand,
+    fig_license_pie,
+    fig_training_curves,
+    fig_spark_local_vs_cluster,
+    fig_confusion_matrix,
+    fig_catalog_countries,
+    fig_catalog_industries,
+    fig_image_sizes,
+    fig_brands_curated,
+    fig_etl_funnel,
+    fig_license_by_industry,
+]
+
+
 if __name__ == "__main__":
-    fig_candidates_per_brand()
-    fig_license_pie()
-    fig_training_curves()
-    fig_spark_local_vs_cluster()
-    fig_confusion_matrix()
-    print(f"готово: {FIG}")
+    done = 0
+    for fn in FIGURES:
+        try:
+            fn()
+            done += 1
+        except Exception as exc:  # нет данных — не повод падать всему отчёту
+            print(f"пропуск {fn.__name__}: {type(exc).__name__}: {exc}")
+    made = sorted(p.name for p in FIG.glob("*.png"))
+    print(f"готово {done} графиков, PNG в {FIG}: {len(made)} файлов")
+    for name in made:
+        print("  ", name)

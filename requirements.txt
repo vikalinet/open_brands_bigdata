@@ -7,6 +7,7 @@ pandas
 pyyaml
 requests
 tqdm
+pyahocorasick
 
 # сбор и контроль качества изображений
 pillow>=10

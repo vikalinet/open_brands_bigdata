@@ -1,0 +1,37 @@
+{
+  "_комментарий": "Ручная разметка качества классов по контактным листам (reports/figures/brands_sheet_1..4.png). Проверялись 4 фото на класс. Класс определялся по совпадению слова в имени файла с названием бренда, поэтому часть классов — это омонимы (фамилии, топонимы, исторические названия), а не бренды.",
+  "_категории": {
+    "clean": "на фото видна вывеска, логотип или продукт бренда; минимум 3 из 4 примеров",
+    "mixed": "бренд присутствует, но перемешан с посторонними снимками того же слова",
+    "noise": "бренда на фото нет: фамилия на памятнике, топоним, документ, валюта"
+  },
+  "clean": [
+    "Spar", "Woolworths", "Tunisair", "EgyptAir", "UBA", "Wimpy", "Shoprite",
+    "Momentum", "Vodacom", "Absa", "Royco", "RwandAir", "Sonangol",
+    "Ecobank", "Tusker", "NCBA", "Manica", "Melcom", "BRAKINA", "SABC",
+    "Edgars", "NNPC", "Marjane", "Birell", "Bimo", "Chipsy", "Amarula",
+    "MTN", "Sakara", "Makro"
+  ],
+  "mixed": [
+    "Krone", "Telkom", "Checkers", "Engen", "Edita", "Steers", "Baraka",
+    "Clicks", "Regab", "FNB", "Thelema", "Bigi", "Konga", "Mutzig",
+    "Clover", "Gino", "Rajah"
+  ],
+  "noise": [
+    "Spier", "Boga", "Frisco", "PEP", "Ceres", "Bernini", "Dari", "Vitrac",
+    "Pongracz", "Hollard", "Randa", "Weg", "Oros", "Ackermans", "Joko",
+    "Acima", "Koo"
+  ],
+  "_примеры_шума": {
+    "Spier": "надгробные плиты с фамилией Spier",
+    "Boga": "старинные рукописи и документы",
+    "Gino": "мемориальные таблички жертв Холокоста",
+    "Krone": "монета 1 Krone (валюта) и событие Comedy Krone",
+    "Hollard": "таблички улицы Rue Michel Hollard",
+    "Weg": "немецкие указатели улиц (-weg = дорога)",
+    "Oros": "памятники с фамилией Oros",
+    "Joko": "портреты людей по имени Joko",
+    "Ackermans": "архивные документы и витраж",
+    "Koo": "станция метро Koo в Гонконге"
+  }
+}

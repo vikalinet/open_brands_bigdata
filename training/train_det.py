@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from PIL import Image
 
 
 def build_yolo_dataset(meta: pd.DataFrame, brands: list[str], out_dir: Path):
@@ -38,7 +39,8 @@ def build_yolo_dataset(meta: pd.DataFrame, brands: list[str], out_dir: Path):
         bw, bh = (x1 - x0) / w, (y1 - y0) / h
         split = getattr(row, "split", "train")
         img.save(out_dir / "images" / split / f"{Path(row.file).stem}.jpg")
-        with open(out_dir / "labels" / split / f"{Path(row.file).stem}.txt", "w") as f:
+        with open(out_dir / "labels" / split / f"{Path(row.file).stem}.txt",
+                  "w", encoding="utf-8") as f:
             f.write(f"{label_map[row.brand]} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}\n")
 
     data = {"names": brands, "nc": len(brands),
@@ -46,7 +48,8 @@ def build_yolo_dataset(meta: pd.DataFrame, brands: list[str], out_dir: Path):
             "val": str(out_dir / "images" / "val")}
     yaml_path = out_dir / "data.yaml"
     import yaml
-    yaml.safe_dump(data, open(yaml_path, "w"))
+    with open(yaml_path, "w", encoding="utf-8") as fh:
+        yaml.safe_dump(data, fh, allow_unicode=True)
     return yaml_path
 
 
@@ -58,13 +61,20 @@ def main() -> None:
     from ultralytics import YOLO
     settings = None  # см. config/settings.yaml models.det при необходимости
 
-    if args.stage == "synthetic":
-        meta = pd.read_parquet("data/synthetic/meta.parquet")
-    else:
-        syn = pd.read_parquet("data/synthetic/meta.parquet")
-        real = pd.read_parquet("data/synthetic/pseudo_bbox.parquet")
-        real["bbox"] = real.bbox.apply(lambda b: b if isinstance(b, list) else json.loads(b))
-        meta = pd.concat([syn, real], ignore_index=True)
+    syn_path = Path("data/synthetic/meta.parquet")
+    if not syn_path.exists():
+        raise SystemExit("нет data/synthetic/meta.parquet — запустить synthesis/make_synthetic.py")
+    meta = pd.read_parquet(syn_path)
+    if args.stage == "finetune":
+        real_path = Path("data/synthetic/pseudo_bbox.parquet")
+        if not real_path.exists():
+            raise SystemExit("нет pseudo_bbox.parquet — запустить synthesis/ocr_pseudo_bbox.py")
+        real = pd.read_parquet(real_path)
+        real["bbox"] = real.bbox.apply(
+            lambda b: b if isinstance(b, list) else json.loads(b))
+        meta = pd.concat([meta, real], ignore_index=True)
+    if meta.empty or "bbox" not in meta.columns:
+        raise SystemExit("манифест пуст или без колонки bbox")
 
     brands = sorted(meta.brand.unique())
     data_yaml = build_yolo_dataset(meta, brands, Path("data/det_dataset"))

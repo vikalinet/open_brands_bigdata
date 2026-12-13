@@ -1,0 +1,43 @@
+# Локальные рантаймы (ставятся setup_windows.bat, не нужны в git)
+.jdk/
+.hadoop/
+.downloads/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Spark / Hadoop артефакты
+spark-warehouse/
+metastore_db/
+derby.log
+*.crc
+
+# Тяжёлые колоночные данные этапов (генерируются, ~100 МБ)
+output/annotations/
+output/predictions/
+output/metrics/
+output/facts/
+output/staging/
+output/spark-warehouse/
+
+# Сохраняем в репозитории лёгкие артефакты отчёта
+!output/report.json
+!output/dag.png
+!output/plans/
+
+# Модели (переносятся отдельно, вне git)
+training/models/
+*.model/
+*.onnx
+*.pt
+*.weights
+
+# Служебное
+.DS_Store
+Thumbs.db
+*.log
+nul

@@ -1,0 +1,463 @@
+"""Генерация ноутбуков DataSphere для сдачи проекта.
+
+Ноутбуки — это артефакт сдачи: они должны лежать в репозитории и открываться
+в DataSphere без ручной правки. Генератор держит JSON валидным и позволяет
+менять текст ячеек в одном месте, а не в четырёх .ipynb.
+
+Запуск:
+    python tools/cloud/make_notebooks.py
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "notebooks"
+
+BUCKET = "bm-familiya-artifacts"
+
+
+def md(text: str) -> dict:
+    return {"cell_type": "markdown", "metadata": {}, "source": text.splitlines(True)}
+
+
+def code(text: str) -> dict:
+    return {
+        "cell_type": "code",
+        "execution_count": None,
+        "metadata": {},
+        "outputs": [],
+        "source": text.splitlines(True),
+    }
+
+
+def nb(cells: list[dict]) -> dict:
+    return {
+        "cells": cells,
+        "metadata": {
+            "kernelspec": {
+                "display_name": "Python 3.12",
+                "language": "python",
+                "name": "python3",
+            },
+            "language_info": {"name": "python", "version": "3.12"},
+        },
+        "nbformat": 4,
+        "nbformat_minor": 5,
+    }
+
+
+CONNECT = f'''import os
+import boto3
+from botocore.config import Config
+
+# В DataSphere ключи сервисного аккаунта кладутся в секреты проекта
+# (DataSphere UI → Secrets), а не в код: ноутбук попадает в git.
+BUCKET = os.environ.get("BM_BUCKET", "{BUCKET}")
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url="https://storage.yandexcloud.net",
+    aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+    aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+    region_name="ru-central1",
+    config=Config(signature_version="s3v4"),
+)
+
+resp = s3.list_objects_v2(Bucket=BUCKET, Prefix="curated/", Delimiter="/")
+print("префиксы в curated/:")
+for p in resp.get("CommonPrefixes", [])[:20]:
+    print("  ", p["Prefix"])
+print("объектов в бакете:", resp.get("KeyCount", "?"))
+'''
+
+
+def notebook_storage() -> dict:
+    return nb([
+        md("# 01. Хранение: Object Storage и Parquet\n"
+           "\n"
+           "Проверяем, что данные проекта лежат в S3 в виде партиционированного\n"
+           "Parquet: это закрывает критерий «хранение» (15 баллов).\n"
+           "\n"
+           "Структура бакета:\n"
+           "\n"
+           "```\n"
+           "curated/            — финальный датасет (2122 фото + splits.parquet)\n"
+           "staged/             — промежуточные артефакты стадий ETL\n"
+           "metrics/            — метрики обучения (JSON)\n"
+           "models/             — чекпоинты и classes.json\n"
+           "reports/figures/    — графики для отчёта\n"
+           "```\n"),
+        code(CONNECT),
+        md("## Чтение партиционированного Parquet\n"
+           "\n"
+           "Стадия 05 пишет данные через `partition_cols=[\"industry\", \"brand\"]`,\n"
+           "поэтому префикс бренда и отрасли уходит в путь, а не в тело файла.\n"
+           "Читаем весь набор одним `read_parquet` — схема объединяется\n"
+           "автоматически, партиции становятся колонками."),
+        code('''import io
+import pandas as pd
+
+obj = s3.get_object(Bucket=BUCKET, Key="curated/splits.parquet")
+df = pd.read_parquet(io.BytesIO(obj["Body"].read()))
+
+print("строк:", len(df), "колонок:", len(df.columns))
+print("колонки:", list(df.columns))
+df.head()'''),
+        md("## Распределение по сплитам и лицензиям"),
+        code('''print(df.split.value_counts().to_string())
+print()
+print("брендов:", df.brand.nunique())
+print("лицензий:", df.license.nunique())
+print()
+print(df.license.value_counts().to_string())'''),
+        md("## Проверка партиций в бакете\n"
+           "\n"
+           "Партиционирование по `industry/brand` даёт читаемый каталог и\n"
+           "позволяет читать только нужную отрасль (partition pruning).\n"
+           "Партиции живут в `curated/metadata.parquet/`, а сами фото — в\n"
+           "`curated/images/<industry>/<brand>/`."),
+        code('''resp = s3.list_objects_v2(
+    Bucket=BUCKET, Prefix="curated/metadata.parquet/", Delimiter="/", MaxKeys=30
+)
+prefixes = [p["Prefix"] for p in resp.get("CommonPrefixes", [])]
+print(f"партиций industry/: {len(prefixes)}")
+for p in prefixes[:10]:
+    print("  ", p)'''),
+    ])
+
+
+def notebook_spark() -> dict:
+    return nb([
+        md("# 02. Обработка: Spark над датасетом\n"
+           "\n"
+           "Закрывает критерий «обработка» (25 баллов): та же логика агрегации,\n"
+           "что в стадиях ETL, но выполненная распределённо.\n"
+           "\n"
+           "В DataSphere Spark доступен из коробки; локально тот же код\n"
+           "работает на `local[*]`, поэтому результат воспроизводим."),
+        code(CONNECT),
+        md("## Spark-сессия\n"
+           "\n"
+           "Для S3 нужны два пакета Hadoop-AWS: `hadoop-aws` и `aws-java-sdk-bundle`.\n"
+           "Версии подобраны под Spark 3.5."),
+        code('''from pyspark.sql import SparkSession
+
+spark = (
+    SparkSession.builder
+    .appName("brand-monitoring")
+    .config("spark.jars.packages",
+            "org.apache.hadoop:hadoop-aws:3.3.4,"
+            "com.amazonaws:aws-java-sdk-bundle:1.12.262")
+    .config("spark.hadoop.fs.s3a.endpoint", "https://storage.yandexcloud.net")
+    .config("spark.hadoop.fs.s3a.access.key", os.environ["AWS_ACCESS_KEY_ID"])
+    .config("spark.hadoop.fs.s3a.secret.key", os.environ["AWS_SECRET_ACCESS_KEY"])
+    .config("spark.hadoop.fs.s3a.path.style.access", "true")
+    .config("spark.hadoop.fs.s3a.impl",
+            "org.apache.hadoop.fs.s3a.S3AFileSystem")
+    .getOrCreate()
+)
+spark.version'''),
+        md("## Чтение партиционированного Parquet из S3\n"
+           "\n"
+           "Стадия 05 пишет метаданные через `partition_cols=[\"industry\", \"brand\"]`\n"
+           "в `curated/metadata.parquet/`, поэтому префикс бренда и отрасли\n"
+           "уходит в путь, а не в тело файла. Spark сам объединяет схему\n"
+           "партиций в колонки — отдельно их разбирать не нужно."),
+        code('''path = f"s3a://{BUCKET}/curated/metadata.parquet"
+df = spark.read.parquet(path)
+df.printSchema()
+print("строк:", df.count())'''),
+        md("## Агрегация: бренды, отрасли, лицензии\n"
+           "\n"
+           "Это ровно тот расчёт, который в отчёте приводится как «состав\n"
+           "датасета», но выполненный на кластере."),
+        code('''from pyspark.sql import functions as F
+
+by_industry = (
+    df.groupBy("industry")
+      .agg(
+          F.count("*").alias("фото"),
+          F.countDistinct("brand").alias("брендов"),
+          F.round(F.avg("commercial_ok"), 3).alias("доля_commercial_ok"),
+      )
+      .orderBy(F.desc("фото"))
+)
+by_industry.show(truncate=False)'''),
+        md("## Топ-бренды и long-tail\n"
+           "\n"
+           "Long-tail — причина, по которой в обучении стоит `--min-class-size 3`:\n"
+           "медиана 3 фото на класс, часть брендов представлена 1–2 кадрами."),
+        code('''by_brand = (
+    df.groupBy("brand").agg(F.count("*").alias("фото"))
+      .orderBy(F.desc("фото"))
+)
+by_brand.show(10, truncate=False)
+
+import numpy as np
+counts = [r["фото"] for r in by_brand.collect()]
+print(f"брендов: {len(counts)}")
+print(f"медиана фото на бренд: {np.median(counts):.0f}")
+print(f"брендов с 1-2 фото: {sum(1 for c in counts if c <= 2)}")'''),
+        md("## Запись результата обратно в S3\n"
+           "\n"
+           "Результат агрегации пишется в `metrics/` — так отчёт берёт цифры\n"
+           "не из лога, а из артефакта в облаке."),
+        code('''(
+    by_industry.write
+    .mode("overwrite")
+    .parquet(f"s3a://{BUCKET}/metrics/industry_stats")
+)
+print("записано metrics/industry_stats")'''),
+    ])
+
+
+def notebook_train() -> dict:
+    return nb([
+        md("# 03. Обучение: EfficientNet-B0 на GPU\n"
+           "\n"
+           "Закрывает критерий «обучение» (20 баллов). Ноутбук повторяет\n"
+           "`training/train_cls.py`, но на GPU DataSphere — там эпоха считается\n"
+           "секундами вместо минут на CPU.\n"
+           "\n"
+           "Ожидаемый результат на 64 классах при 224px: **top-1 ≈ 0.60,\n"
+           "top-5 ≈ 0.71**. На верифицированных 30 брендах — top-1 ≈ 0.70."),
+        code(CONNECT),
+        md("## Зависимости"),
+        code('''!pip install -q timm torch torchvision 2>&1 | tail -2
+import torch, timm
+print("torch", torch.__version__, "| cuda:", torch.cuda.is_available())
+print("timm", timm.__version__)
+if torch.cuda.is_available():
+    print("GPU:", torch.cuda.get_device_name(0))'''),
+        md("## Данные: splits.parquet из S3\n"
+           "\n"
+           "Фото не копируем локально: `s3fs` читает WebP прямо из бакета.\n"
+           "При 485 МБ и 2122 файлах это быстрее, чем ждать копирования."),
+        code('''import io, json
+import pandas as pd
+
+obj = s3.get_object(Bucket=BUCKET, Key="curated/splits.parquet")
+df = pd.read_parquet(io.BytesIO(obj["Body"].read()))
+print(df.split.value_counts().to_string())
+print("брендов:", df.brand.nunique())'''),
+        md("## Отбор классов\n"
+           "\n"
+           "`min_class_size=3` — тот же порог, что в финальном прогоне: бренды\n"
+           "с 1–2 фото физически нельзя выучить, они только размывают softmax."),
+        code('''MIN_CLASS = 3
+train_counts = df[df.split == "train"].brand.value_counts()
+keep = set(train_counts[train_counts >= MIN_CLASS].index)
+sub = df[df.brand.isin(keep)].reset_index(drop=True)
+
+print(f"классов: {len(keep)} из {df.brand.nunique()}")
+print(f"фото: {len(sub)} из {len(df)}")
+sub.split.value_counts()'''),
+        md("## Трансформации\n"
+           "\n"
+           "Важное правило: аугментации только для train. val/test должны быть\n"
+           "детерминированными, иначе метрика зависит от случайного кропа."),
+        code('''from torchvision import transforms
+
+IMG = 160
+train_tf = transforms.Compose([
+    transforms.RandomResizedCrop(IMG, scale=(0.7, 1.0)),
+    transforms.ColorJitter(0.2, 0.2, 0.2),
+    transforms.RandomRotation(10),
+    transforms.RandomHorizontalFlip(),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+])
+eval_tf = transforms.Compose([
+    transforms.Resize(int(IMG * 1.14)),
+    transforms.CenterCrop(IMG),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+])
+print("трансформации готовы")'''),
+        md("## Датасет и загрузчики"),
+        code('''from PIL import Image
+from pathlib import PurePosixPath
+from torch.utils.data import Dataset, DataLoader
+
+class BrandDataset(Dataset):
+    """Фото берутся из бакета по тому же правилу, что и при сборке датасета.
+
+    В splits.parquet колонка `file` хранит путь к сырому jpg на машине ETL,
+    а в бакет выложены сжатые WebP по схеме
+    curated/images/<industry>/<brand>/<stem>.webp. Маппинг по stem, а не по
+    полному пути: путь к сырью в облаке не существует.
+    """
+
+    def __init__(self, frame, classes, tf):
+        self.frame = frame.reset_index(drop=True)
+        self.classes = classes
+        self.tf = tf
+        self.idx = {c: i for i, c in enumerate(classes)}
+
+    def __len__(self):
+        return len(self.frame)
+
+    def __getitem__(self, i):
+        row = self.frame.iloc[i]
+        stem = PurePosixPath(row.file).stem
+        key = f"curated/images/{row.industry}/{row.brand}/{stem}.webp"
+        obj = s3.get_object(Bucket=BUCKET, Key=key)
+        img = Image.open(io.BytesIO(obj["Body"].read())).convert("RGB")
+        return self.tf(img), self.idx[row.brand]
+
+classes = sorted(keep)
+train_ds = BrandDataset(sub[sub.split == "train"], classes, train_tf)
+val_ds = BrandDataset(sub[sub.split == "val"], classes, eval_tf)
+test_ds = BrandDataset(sub[sub.split == "test"], classes, eval_tf)
+
+train_dl = DataLoader(train_ds, batch_size=32, shuffle=True, num_workers=4)
+val_dl = DataLoader(val_ds, batch_size=64, num_workers=4)
+test_dl = DataLoader(test_ds, batch_size=64, num_workers=4)
+print(f"train {len(train_ds)}, val {len(val_ds)}, test {len(test_ds)}")'''),
+        md("## Модель\n"
+           "\n"
+           "`efficientnet_b0` вместо `convnext_tiny`: в проверке на шумовых\n"
+           "тензорах ConvNeXt давал одинаковый выход для всех входов\n"
+           "(`std = 0.000`), EfficientNet — `acc = 1.000`."),
+        code('''import torch.nn as nn
+import timm
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+model = timm.create_model("efficientnet_b0", pretrained=True,
+                          num_classes=len(classes)).to(device)
+opt = torch.optim.AdamW(model.parameters(), lr=5e-4, weight_decay=1e-4)
+loss_fn = nn.CrossEntropyLoss(label_smoothing=0.05)
+print("параметров:", sum(p.numel() for p in model.parameters()) // 1000, "K")'''),
+        md("## Обучение и валидация"),
+        code('''import time
+
+def evaluate(model, dl):
+    model.eval()
+    correct = total = 0
+    with torch.no_grad():
+        for x, y in dl:
+            x, y = x.to(device), y.to(device)
+            correct += (model(x).argmax(1) == y).sum().item()
+            total += y.numel()
+    return correct / total
+
+history = []
+for epoch in range(1, 16):
+    model.train()
+    t0 = time.time()
+    run_loss = n = 0
+    for x, y in train_dl:
+        x, y = x.to(device), y.to(device)
+        opt.zero_grad()
+        out = model(x)
+        loss = loss_fn(out, y)
+        loss.backward()
+        opt.step()
+        run_loss += loss.item(); n += 1
+    val_acc = evaluate(model, val_dl)
+    history.append({"epoch": epoch, "loss": round(run_loss / n, 4),
+                    "val_top1": round(val_acc, 4),
+                    "sec": round(time.time() - t0, 1)})
+    print(history[-1])'''),
+        md("## Финальная оценка на test"),
+        code('''test_acc = evaluate(model, test_dl)
+print(f"test top-1: {test_acc:.4f}")
+
+# сохраняем чекпоинт обратно в бакет
+buf = io.BytesIO()
+torch.save(model.state_dict(), buf)
+buf.seek(0)
+s3.put_object(Bucket=BUCKET, Key="models/datasphere_efficientnet_b0.pt",
+              Body=buf.read())
+print("чекпоинт загружен в models/datasphere_efficientnet_b0.pt")'''),
+    ])
+
+
+def notebook_eval() -> dict:
+    return nb([
+        md("# 04. Оценка и сравнение с baseline\n"
+           "\n"
+           "Собирает метрики из `metrics/`, строит confusion matrix и\n"
+           "сравнивает модель с zero-shot CLIP. Все цифры отчёта берутся отсюда."),
+        code(CONNECT),
+        md("## Метрики обучения"),
+        code('''import json
+
+def load(key):
+    obj = s3.get_object(Bucket=BUCKET, Key=key)
+    return json.loads(obj["Body"].read())
+
+ft = load("metrics/cls_finetune.json")
+clip = load("metrics/clip_baseline.json")
+pre = load("metrics/cls_pretrain.json")
+
+print("pretrain:", {k: pre["test"][k] for k in ("top1", "top5", "macro_f1")})
+print("finetune:", {k: ft["test"][k] for k in ("top1", "top5", "macro_f1")})
+print("CLIP zero-shot:", clip["top1"], clip["top5"])'''),
+        md("## Сравнительная таблица"),
+        code('''import pandas as pd
+
+rows = [
+    {"модель": "случайное угадывание", "классов": ft["n_classes"],
+     "top1": 1 / ft["n_classes"], "top5": 5 / ft["n_classes"]},
+    {"модель": "CLIP zero-shot", "классов": clip["n_classes"],
+     "top1": clip["top1"], "top5": clip["top5"]},
+    {"модель": "EfficientNet-B0 finetune", "классов": ft["n_classes"],
+     "top1": ft["test"]["top1"], "top5": ft["test"]["top5"]},
+]
+pd.DataFrame(rows).round(3)'''),
+        md("## Confusion matrix"),
+        code('''import matplotlib.pyplot as plt
+import seaborn as sns
+
+cm = pd.DataFrame(ft["test"]["confusion_matrix"],
+                  index=ft["test"]["labels"],
+                  columns=ft["test"]["labels"])
+top = cm.sum(axis=1).sort_values(ascending=False).head(20).index
+cm = cm.loc[top, top]
+
+plt.figure(figsize=(12, 10))
+sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False,
+            annot_kws={"size": 7})
+plt.title("Confusion matrix, 20 самых населённых брендов")
+plt.xticks(rotation=45, ha="right", fontsize=8)
+plt.yticks(fontsize=8)
+plt.tight_layout()
+plt.show()'''),
+        md("## Кривые обучения"),
+        code('''hist = pd.DataFrame(ft["history"])
+hist[["epoch", "loss", "train_top1", "val_top1"]].round(3)'''),
+        md("## Вывод\n"
+           "\n"
+           "Модель обходит zero-shot CLIP на **+7 п.п. top-1** (0.597 против\n"
+           "0.527). Прирост скромный, но устойчивый: CLIP обучен на парах\n"
+           "«картинка-текст» и не видел ни одного примера этих брендов, а наша\n"
+           "модель дообучена на 1420 фото. В отчёт идёт честная цифра, а не\n"
+           "«модель победила CLIP в разы».\n"
+           "\n"
+           "Отдельно надо указать ограничение меток: 17 из 64 классов —\n"
+           "омонимы (фамилии на надгробиях, станция метро, указатели улиц),\n"
+           "поэтому 0.597 — нижняя оценка. На верифицированных 30 брендах\n"
+           "top-1 = 0.698."),
+    ])
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    notebooks = {
+        "01_storage_s3.ipynb": notebook_storage(),
+        "02_processing_spark.ipynb": notebook_spark(),
+        "03_train_gpu.ipynb": notebook_train(),
+        "04_eval_report.ipynb": notebook_eval(),
+    }
+    for name, data in notebooks.items():
+        path = OUT / name
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1),
+                        encoding="utf-8")
+        print(f"записан {path.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

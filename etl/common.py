@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -51,15 +52,32 @@ def s3_client(settings: dict):
 def normalize_license(raw: str | None) -> str:
     """Приведение строки лицензии (extmetadata / OFF) к каноническому виду.
 
-    TODO: перенести и объединить нормализацию из tools/brands/collect_v2.py,
-    чтобы не поддерживать две реализации.
+    Commons отдаёт лицензии С версией: «CC BY 4.0», «CC BY-SA 4.0», «CC0 1.0».
+    Без отбрасывания версии «ccby4.0» не совпадает с «ccby» из конфига, и
+    разрешённая CC BY ошибочно отсекалась (проверено на strict-режиме).
+    Поэтому версия отбрасывается, а редкие формы маппятся явно.
     """
     if not raw:
         return "unknown"
     s = raw.strip().lower()
     s = s.replace("creative commons", "cc").replace("public domain", "pd")
     s = s.replace(" ", "")
-    return s
+    # явные формы, которые нельзя вывести regex'ом
+    aliases = {
+        "cc-zero": "cc0", "cc01.0": "cc0", "cc0 1.0": "cc0",
+        "publicdomain": "pd", "pd1.0": "pd",
+        "pd-textlogo": "pd-textlogo", "pd-shape": "pd-textlogo",
+        "pdm": "pdm", "pd-old-70": "pd",
+    }
+    if s in aliases:
+        return aliases[s]
+    # отбрасываем версию только когда она явно отделена от букв
+    # (ccby4.0 -> ccby, ccby-sa4.0 -> ccby-sa), но НЕ трогаем cc0/pd:
+    # для "cc0" группа-префикс короче 4 символов, поэтому версия не срезается.
+    m = re.match(r"^(.*[a-z\-])(\d+(?:\.\d+)*)$", s)
+    if m and len(m.group(1)) >= 4:
+        s = m.group(1)
+    return s or "unknown"
 
 
 def license_allowed(license_norm: str, settings: dict) -> tuple[bool, bool]:

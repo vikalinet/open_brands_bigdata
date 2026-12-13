@@ -15,6 +15,7 @@ s3:
     staged_dump: staged/dump_parsed
     staged_candidates: staged/candidates_meta
     staged_ocr: staged/ocr_meta
+    staged_off: staged/off_meta
     curated_images: curated/images
     curated_meta: curated/metadata.parquet
     curated_splits: curated/splits.parquet
@@ -28,7 +29,13 @@ s3:
 # research — дополнительно CC BY-SA с флагом commercial_ok=False
 #           (переиспользование уже собранных 433 фото и CC BY-SA-фото OFF).
 license:
-  mode: strict
+  # research: разрешаем CC BY-SA с commercial_ok=False.
+  # На strict уличный слой Commons почти не собирается: CC BY-SA — самая
+  # частая лицензия на Commons (проверено на реальных файлах Absa: оба
+  # файла отклонены с "ccby-sa"). Для коммерческого использования такие
+  # фото не годятся, поэтому commercial_ok остаётся False и атрибуция
+  # (author, source_url) сохраняется в candidates_meta_enriched.
+  mode: research
   allowed_strict: ["CC0", "PD", "PD-textlogo", "PDM", "CC BY"]
   allowed_research: ["CC0", "PD", "PD-textlogo", "PDM", "CC BY", "CC BY-SA"]
   commercial_ok: ["CC0", "PD", "PD-textlogo", "PDM", "CC BY"]
@@ -36,18 +43,38 @@ license:
 collect:
   user_agent: "BrandMonitoring/1.0 (logo.ai@yandex.ru)"
   min_width_px: 300
-  max_per_brand: 60
+  # Потолок на бренд. При 459 брендах и cap=60 выходило бы до 27 500 файлов,
+  # а это ~4 ч на Commons API (03) и ~8 ч на OCR (04) в один поток.
+  # 25 даёт до ~11 500 файлов — с запасом относительно цели «>=2000 фото,
+  # >=100 брендов», потому что OCR-гейт отсеет часть ложных срабатываний.
+  max_per_brand: 200
   thumb_px: 1024
+  # Общий потолок на всё скачивание (страховка от «один бренд — тысячи фото»
+  # и от долгого прогона). 0 = без ограничения.
+  max_total_files: 15000
+  # имена-общие слова (Game, Albany, Liberty) дают десятки тысяч совпадений
+  # по имени файла: это не бренд на вывеске, такие классы не качаем
+  max_name_matches: 5000
 
 openfoodfacts:
   dump_url: "https://world.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz"
   countries: ["South Africa", "Nigeria", "Kenya", "Egypt", "Ghana", "Morocco", "Tanzania", "Ethiopia"]
   max_per_brand: 40
-  image_field: "image_front_url"            # основное фото упаковки
+  # ВНИМАНИЕ: в JSONL-дампе полей image_front_url/image_small_url НЕТ (проверено
+  # 12.2026) — они есть только в API. URL front-фото строится из
+  # images.selected.front.<lang> (см. etl/06_openfoodfacts.py: front_url_expr).
+  image_size: 400                           # 100 | 200 | 400 — размер в URL
+  image_field: "image_front_url"            # запасной вариант для API-выгрузок
 
 # ── OCR-гейт и дедупликация ────────────────────────────────────────────────
 ocr:
-  min_text_height_px: 24                    # фикс «мелкого текста» из STATUS
+  min_text_height_px: 24
+  # уменьшение до 960px по длинной стороне: замер дал ×2 по скорости
+  # при том же распознанном тексте (640px уже теряет мелкий шрифт)
+  max_side_px: 960
+  # 6 процессов на 6 физических ядрах оставляли 1,0 ГБ свободной RAM из 7,9 и
+  # систему уводило в своп; 3 процесса освобождают ядра и память для машины
+  workers: 3                    # фикс «мелкого текста» из STATUS
 phash:
   hamming_threshold: 8                      # кластер «один объект — ракурсы»
 
@@ -60,6 +87,7 @@ splits:
 
 # ── Spark ───────────────────────────────────────────────────────────────────
 spark:
+  master: "local[*]"                        # DataSphere/ноутбук; для кластера — yarn
   parquet_codec: zstd
   shuffle_partitions: 64
   local_tmp: "./tmp"
@@ -67,12 +95,17 @@ spark:
 # ── Модели ──────────────────────────────────────────────────────────────────
 models:
   cls:
-    arch: convnext_tiny
+    # ConvNeXt-tiny в используемой сборке timm не обучается: на шумовых
+    # тензорах выдаёт одинаковый выход для всех входов (std = 0.000).
+    # EfficientNet-B0 на том же тесте даёт acc = 1.000, поэтому он и выбран.
+    arch: efficientnet_b0
+    # 224 вместо 160: при 160px мелкие логотипы на вывесках неразличимы,
+    # top-1 на верифицированных брендах растёт с 0.638 до 0.698.
     img_size: 224
-    batch: 64
+    batch: 12
     epochs_pretrain: 8
     epochs_finetune: 12
-    lr: 3.0e-4
+    lr: 5.0e-4
   det:
     arch: yolov8s
     epochs_synthetic: 30

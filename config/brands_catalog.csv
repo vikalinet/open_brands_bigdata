@@ -1,0 +1,460 @@
+brand,aliases_regex,industry,country,deny_regex,search_hint
+Tiger Brands,tiger\s*brands,food,ZA,,intitle:Tiger Brands
+Koo,\bkoo\b(?!\s*(san|fan)),food,ZA,kool|koons,intitle:Koo
+All Gold,all\s*gold,food,ZA,,intitle:All Gold
+Ouma Rusks,\bouma\b,food,ZA,,intitle:Ouma Rusks
+Albany,\balbany\b,food,ZA,albany\s*(ny|county|park),intitle:Albany
+Sasko,\bsasko\b,food,ZA,,intitle:Sasko
+Blue Ribbon,blue\s*ribbon,food,ZA,,intitle:Blue Ribbon
+Snowflake,snow\s*flake,food,ZA,,intitle:Snowflake
+Iwisa,\biwisa\b,food,ZA,,intitle:Iwisa
+Ace Maize,\bace\b\s*(maize|super\s*maize),food,ZA,,intitle:Ace Maize
+White Star,white\s*star,food,ZA,,intitle:White Star
+Tastic,\btastic\b,food,ZA,,intitle:Tastic
+Spekko,\bspekko\b,food,ZA,,intitle:Spekko
+Royco,\broyco\b,food,ZA,,intitle:Royco
+Aromat,\baromat\b,food,ZA,,intitle:Aromat
+Rajah,\brajah\b,food,ZA,,intitle:Rajah
+Six Gun Grill,six\s*gun,food,ZA,,intitle:Six Gun Grill
+Knorrox,\bknorrox\b,food,ZA,,intitle:Knorrox
+Imana,\bimana\b,food,ZA,,intitle:Imana
+Ina Paarman's,ina\s*paarman'?s,food,ZA,,intitle:Ina Paarman's
+Mrs Ball's Chutney,mrs\.?\s*ball'?s,food,ZA,,intitle:Mrs Ball's Chutney
+Willards,\bwillards\b,food,ZA,,intitle:Willards
+Simba Chips,\bsimba\b(?!\s*(lion|super|king)),food,ZA,simba\s*(lion|super|king),intitle:Simba Chips
+NikNaks,nik\s*naks,food,ZA,,intitle:NikNaks
+Ghost Pops,ghost\s*pops,food,ZA,,intitle:Ghost Pops
+Flings,\bflings\b,food,ZA,,intitle:Flings
+Cheese Naks,cheese\s*naks,food,ZA,,intitle:Cheese Naks
+Bokomo,\bbokomo\b,food,ZA,,intitle:Bokomo
+Weet-Bix,weet\s*-?\s*bix,food,ZA,,intitle:Weet-Bix
+Ceres,\bceres\b(?!\s*(fruit|juice)\s*$),food,ZA,,intitle:Ceres
+Liqui-Fruit,liqui\s*-?\s*fruit,food,ZA,,intitle:Liqui-Fruit
+Oros,\boros\b,food,ZA,,intitle:Oros
+Cottee's,cottee'?s,food,ZA,,intitle:Cottee's
+Appletiser,appletiser,food,ZA,,intitle:Appletiser
+Grapetiser,grapetiser,food,ZA,,intitle:Grapetiser
+Valpre,valpr[eé],food,ZA,,intitle:Valpre
+aQuelle,a\s*quelle,food,ZA,,intitle:aQuelle
+Clover,\bclover\b(?!\s*(leaf|field|hill)),food,ZA,,intitle:Clover
+Douglasdale,douglasdale,food,ZA,,intitle:Douglasdale
+Lancewood,lancewood,food,ZA,,intitle:Lancewood
+Simonsberg,simonsberg,food,ZA,,intitle:Simonsberg
+Woodlands Dairy,woodlands\s*dairy,food,ZA,,intitle:Woodlands Dairy
+Fair Cape,fair\s*cape,food,ZA,,intitle:Fair Cape
+Cremora,\bcremora\b,food,ZA,,intitle:Cremora
+Ellis Brown,ellis\s*brown,food,ZA,,intitle:Ellis Brown
+Sunshine D,sunshine\s*d\b,food,ZA,,intitle:Sunshine D
+Willowton,willowton,food,ZA,,intitle:Willowton
+Five Roses,five\s*roses,food,ZA,,intitle:Five Roses
+Joko,\bjoko\b,food,ZA,,intitle:Joko
+Frisco,\bfrisco\b,food,ZA,,intitle:Frisco
+Ricoffy,ricoffy,food,ZA,,intitle:Ricoffy
+Nando's,nando'?s,food,ZA,,intitle:Nando's
+Steers,\bsteers\b,food,ZA,,intitle:Steers
+Spur,\bspur\b(?!\s*(of|road|gear)),food,ZA,,intitle:Spur
+Wimpy,\bwimpy\b,food,ZA,,intitle:Wimpy
+Debonairs Pizza,debonairs,food,ZA,,intitle:Debonairs Pizza
+Mugg & Bean,mugg\s*(&|and)\s*bean,food,ZA,,intitle:Mugg & Bean
+Ocean Basket,ocean\s*basket,food,ZA,,intitle:Ocean Basket
+Chicken Licken,chicken\s*licken,food,ZA,,intitle:Chicken Licken
+Panarottis,panarottis,food,ZA,,intitle:Panarottis
+John Dory's,john\s*dory'?s,food,ZA,,intitle:John Dory's
+Simply Asia,simply\s*asia,food,ZA,,intitle:Simply Asia
+Kauai,\bkauai\b,food,ZA,,intitle:Kauai
+Col'Cacchio,col'?\s*cacchio,food,ZA,,intitle:Col'Cacchio
+Roman's Pizza,roman'?s\s*pizza,food,ZA,,intitle:Roman's Pizza
+Pizza Perfect,pizza\s*perfect,food,ZA,,intitle:Pizza Perfect
+South African Breweries,south\s*african\s*breweries|\bsab\b\s*(ltd|breweries)?,beverage,ZA,,intitle:South African Breweries
+Castle Lager,castle\s*(lager|lite|milk\s*stout|beer),beverage,ZA,,intitle:Castle Lager
+Hansa Pilsener,\bhansa\b,beverage,ZA,,intitle:Hansa Pilsener
+Carling Black Label,(carling\s*)?black\s*label,beverage,ZA,,intitle:Carling Black Label
+Flying Fish,flying\s*fish,beverage,ZA,,intitle:Flying Fish
+Brutal Fruit,brutal\s*fruit,beverage,ZA,,intitle:Brutal Fruit
+Redd's,redd'?s,beverage,ZA,,intitle:Redd's
+Bernini,\bbernini\b,beverage,ZA,,intitle:Bernini
+Savanna Dry,savanna(h)?\s*(dry|cider),beverage,ZA,,intitle:Savanna Dry
+Hunter's Gold,hunter'?s\s*(gold|dry|cider),beverage,ZA,,intitle:Hunter's Gold
+4th Street,4th\s*street,beverage,ZA,,intitle:4th Street
+King James,king\s*james\s*(wine|vin),beverage,ZA,,intitle:King James
+Two Oceans,two\s*oceans,beverage,ZA,,intitle:Two Oceans
+Nederburg,nederburg,beverage,ZA,,intitle:Nederburg
+Drostdy-Hof,drostdy\s*-?\s*hof,beverage,ZA,,intitle:Drostdy-Hof
+Obikwa,\bobikwa\b,beverage,ZA,,intitle:Obikwa
+Robertson Winery,robertson\s*(winery|wines),beverage,ZA,,intitle:Robertson Winery
+Van Loveren,van\s*loveren,beverage,ZA,,intitle:Van Loveren
+JC Le Roux,jc\s*le\s*roux,beverage,ZA,,intitle:JC Le Roux
+KWV,\bkwv\b,beverage,ZA,,intitle:KWV
+Amarula,\bamarula\b,beverage,ZA,,intitle:Amarula
+Klipdrift,klipdrift,beverage,ZA,,intitle:Klipdrift
+Richelieu,richelieu\s*(brandy)?,beverage,ZA,,intitle:Richelieu
+Meerlust,meerlust,beverage,ZA,,intitle:Meerlust
+Boschendal,boschendal,beverage,ZA,,intitle:Boschendal
+Vergelegen,vergelegen,beverage,ZA,,intitle:Vergelegen
+Klein Constantia,klein\s*constantia,beverage,ZA,,intitle:Klein Constantia
+Simonsig,simonsig,beverage,ZA,,intitle:Simonsig
+Spier,\bspier\b(?!\s*(road|street)),beverage,ZA,,intitle:Spier
+Delheim,\bdelheim\b,beverage,ZA,,intitle:Delheim
+Neethlingshof,neethlingshof,beverage,ZA,,intitle:Neethlingshof
+Durbanville Hills,durbanville\s*hills,beverage,ZA,,intitle:Durbanville Hills
+Fleur du Cap,fleur\s*du\s*cap,beverage,ZA,,intitle:Fleur du Cap
+Bon Courage,bon\s*courage,beverage,ZA,,intitle:Bon Courage
+Buitenverwachting,buitenverwachting,beverage,ZA,,intitle:Buitenverwachting
+Groot Constantia,groot\s*constantia,beverage,ZA,,intitle:Groot Constantia
+Rustenberg,rustenberg,beverage,ZA,,intitle:Rustenberg
+Thelema,\bthelema\b,beverage,ZA,,intitle:Thelema
+Kanonkop,kanonkop,beverage,ZA,,intitle:Kanonkop
+Graham Beck,graham\s*beck,beverage,ZA,,intitle:Graham Beck
+Villiera,villiera,beverage,ZA,,intitle:Villiera
+Haute Cabriere,haute\s*cabri[eè]re,beverage,ZA,,intitle:Haute Cabriere
+Pongracz,pongr[aá]cz,beverage,ZA,,intitle:Pongracz
+Krone,\bkrone\b(?!\s*(bore|r)),beverage,ZA,,intitle:Krone
+Dangote,dangote,food,NG,,intitle:Dangote
+BUA Foods,\bbua\b\s*(foods|group|sugar|cement)?,food,NG,,intitle:BUA Foods
+Flour Mills of Nigeria,flour\s*mills\s*(of\s*nigeria)?,food,NG,,intitle:Flour Mills of Nigeria
+Golden Penny,golden\s*penny,food,NG,,intitle:Golden Penny
+Honeywell Noodles,honeywell\s*(noodles|group|flour)?,food,NG,,intitle:Honeywell Noodles
+Cadbury Nigeria,cadbury\s*(nigeria)?,food,NG,,intitle:Cadbury Nigeria
+Bournvita,bournvita,food,NG,,intitle:Bournvita
+Chi Limited,\bchi\b\s*(limited|exotic|juice|beverages|drinks),food,NG,,intitle:Chi Limited
+Chivita,chivita,food,NG,,intitle:Chivita
+La Casera,la\s*casera,food,NG,,intitle:La Casera
+Bigi,\bbigi\b,food,NG,,intitle:Bigi
+Rite Sausage,\brite\b\s*(sausage|foods),food,NG,,intitle:Rite Sausage
+Nigerian Breweries,nigerian\s*breweries,beverage,NG,,intitle:Nigerian Breweries
+Star Lager,star\s*(lager|beer),beverage,NG,,intitle:Star Lager
+Gulder,\bgulder\b,beverage,NG,,intitle:Gulder
+Maltina,\bmaltina\b,beverage,NG,,intitle:Maltina
+Amstel Malta,amstel\s*malta,beverage,NG,,intitle:Amstel Malta
+Trophy Lager,trophy\s*(lager|beer),beverage,NG,,intitle:Trophy Lager
+Goldberg Lager,\bgoldberg\b,beverage,NG,,intitle:Goldberg Lager
+Life Beer,\blife\b\s*(beer|lager),beverage,NG,,intitle:Life Beer
+33 Export,33\s*export,beverage,NG,,intitle:33 Export
+Legend Stout,\blegend\b\s*(stout|beer|extra),beverage,NG,,intitle:Legend Stout
+Orijin,\borijin\b,beverage,NG,,intitle:Orijin
+Alomo Bitters,alomo\s*(bitters)?,beverage,GH,,intitle:Alomo Bitters
+Dansa,\bdansa\b,food,NG,,intitle:Dansa
+5 Alive,5\s*alive,food,NG,,intitle:5 Alive
+Nutri Yoghurt,nutri\s*(yoghurt|yogurt|milk|juice),food,NG,,intitle:Nutri Yoghurt
+Hollandia,hollandia,food,NG,,intitle:Hollandia
+Cowbell,\bcowbell\b,food,NG,,intitle:Cowbell
+Loya Milk,loya\s*milk,food,NG,,intitle:Loya Milk
+Three Crowns,three\s*crowns,food,NG,,intitle:Three Crowns
+Gino,\bgino\b(?!\s*(s|'s)\s*(pizza|bar)),food,NG,,intitle:Gino
+TGI Foods,\btgi\b\s*(foods|group),food,NG,,intitle:TGI Foods
+Tomato Jos,tomato\s*jos,food,NG,,intitle:Tomato Jos
+Sonia Foods,sonia\s*foods,food,NG,,intitle:Sonia Foods
+Bidco Africa,bidco\s*(africa)?,food,KE,,intitle:Bidco Africa
+Kimbo,\bkimbo\b,food,KE,,intitle:Kimbo
+Kasuku,\bkasuku\b,food,KE,,intitle:Kasuku
+Elianto,\belianto\b,food,KE,,intitle:Elianto
+Menengai,menengai,food,KE,,intitle:Menengai
+Fresh Fri,fresh\s*fri,food,KE,,intitle:Fresh Fri
+Kenchic,kenchic,food,KE,,intitle:Kenchic
+Farmer's Choice,farmer'?s\s*choice,food,KE,,intitle:Farmer's Choice
+Brookside Dairy,brookside,food,KE,,intitle:Brookside Dairy
+Ilara,\bilara\b,food,KE,,intitle:Ilara
+Tuzo,\btuzo\b,food,KE,,intitle:Tuzo
+Molo Milk,molo\s*(milk)?,food,KE,,intitle:Molo Milk
+Sasini,\bsasini\b,food,KE,,intitle:Sasini
+Ketepa,\bketepa\b,food,KE,,intitle:Ketepa
+Kericho Gold,kericho\s*gold,food,KE,,intitle:Kericho Gold
+Williamson Tea,williamson\s*tea,food,KE,,intitle:Williamson Tea
+Java House,java\s*house,food,KE,,intitle:Java House
+Artcaffe,art\s*caff[eé],food,KE,,intitle:Artcaffe
+Tusker,\btusker\b,beverage,KE,,intitle:Tusker
+White Cap,white\s*cap,beverage,KE,,intitle:White Cap
+Keroche,keroche,beverage,KE,,intitle:Keroche
+Summit Lager,summit\s*lager,beverage,KE,,intitle:Summit Lager
+Balozi,\bbalozi\b,beverage,KE,,intitle:Balozi
+Fan Milk,fan\s*milk,food,GH,,intitle:Fan Milk
+FanIce,fan\s*ice,food,GH,,intitle:FanIce
+Kasapreko,kasapreko,beverage,GH,,intitle:Kasapreko
+Club Beer,club\s*(beer|premium),beverage,GH,,intitle:Club Beer
+Star Beer,star\s*beer,beverage,GH,,intitle:Star Beer
+Vitamilk,vitamilk,food,GH,,intitle:Vitamilk
+Tasty Tom,tasty\s*tom,food,GH,,intitle:Tasty Tom
+Golden Tree,golden\s*tree,food,GH,,intitle:Golden Tree
+Cocoa Processing Company,cocoa\s*processing,food,GH,,intitle:Cocoa Processing Company
+St. George Beer,st\.?\s*george\s*(beer|lager),beverage,ET,,intitle:St. George Beer
+Bedele Beer,\bbedele\b,beverage,ET,,intitle:Bedele Beer
+Harar Beer,harar\s*(beer|lager),beverage,ET,,intitle:Harar Beer
+Dashen Beer,dashen\s*(beer|brewery),beverage,ET,,intitle:Dashen Beer
+Meta Beer,\bmeta\b\s*(beer|brewery),beverage,ET,,intitle:Meta Beer
+Raya Beer,raya\s*(beer|brewery),beverage,ET,,intitle:Raya Beer
+Walia Beer,walia\s*(beer|lager),beverage,ET,,intitle:Walia Beer
+Habesha Beer,habesha\s*(beer|brewery),beverage,ET,,intitle:Habesha Beer
+Ambo Mineral Water,ambo\s*(mineral\s*water|water),beverage,ET,,intitle:Ambo Mineral Water
+BGI Ethiopia,\bbgi\b\s*(ethiopia)?,beverage,ET,,intitle:BGI Ethiopia
+Kaldi's Coffee,kaldi'?s,food,ET,,intitle:Kaldi's Coffee
+Tomoca,tomoca,food,ET,,intitle:Tomoca
+Kilimanjaro Beer,kilimanjaro\s*(beer|lager)?,beverage,TZ,,intitle:Kilimanjaro Beer
+Serengeti Beer,serengeti\s*(beer|lager)?,beverage,TZ,,intitle:Serengeti Beer
+Tanzania Breweries,tanzania\s*breweries,beverage,TZ,,intitle:Tanzania Breweries
+Azam,\bazam\b,food,TZ,,intitle:Azam
+Bakhresa,bakhresa,food,TZ,,intitle:Bakhresa
+Mama's Choice,mama'?s\s*choice,food,TZ,,intitle:Mama's Choice
+Juhayna,juhayna,food,EG,,intitle:Juhayna
+Domty,\bdomty\b,food,EG,,intitle:Domty
+Edita,\bedita\b,food,EG,,intitle:Edita
+Chipsy,chipsy,food,EG,,intitle:Chipsy
+Bake Rolz,bake\s*rolz,food,EG,,intitle:Bake Rolz
+Rich Bake,rich\s*bake,food,EG,,intitle:Rich Bake
+El Arosa,el\s*arosa,food,EG,,intitle:El Arosa
+Best Cheese,best\s*cheese,food,EG,,intitle:Best Cheese
+Panda Cheese,panda\s*(cheese|foods)?,food,EG,,intitle:Panda Cheese
+Faragalla,faragalla,food,EG,,intitle:Faragalla
+Vitrac,\bvitrac\b,food,EG,,intitle:Vitrac
+Al Ahram Beverages,al\s*ahram\s*(beverages)?,beverage,EG,,intitle:Al Ahram Beverages
+Stella Beer,stella\s*(beer|egypt),beverage,EG,,intitle:Stella Beer
+Sakara,\bsakara\b,beverage,EG,,intitle:Sakara
+Meister,\bmeister\b,beverage,EG,,intitle:Meister
+Fayrouz,fayrouz,beverage,EG,,intitle:Fayrouz
+Birell,\bbirell\b,beverage,EG,,intitle:Birell
+Baraka,\bbaraka\b\s*(water|juice)?,beverage,EG,,intitle:Baraka
+Centrale Danone,centrale\s*danone,food,MA,,intitle:Centrale Danone
+Copag,\bcopag\b,food,MA,,intitle:Copag
+Lesieur Cristal,lesieur\s*(cristal)?,food,MA,,intitle:Lesieur Cristal
+Sidi Ali,sidi\s*ali,beverage,MA,,intitle:Sidi Ali
+Ain Saiss,ain\s*saiss,beverage,MA,,intitle:Ain Saiss
+Aicha,\baicha\b,food,MA,,intitle:Aicha
+Oulmes,\boulm[eè]s\b,beverage,MA,,intitle:Oulmes
+Cosumar,cosumar,food,MA,,intitle:Cosumar
+Dari,\bdari\b(?!\s*(kitchen|restaurant)),food,MA,,intitle:Dari
+Casablanca Beer,casablanca\s*(beer)?,beverage,MA,,intitle:Casablanca Beer
+Marjane,marjane,retail,MA,,intitle:Marjane
+Label'Vie,label'?\s*vie,retail,MA,,intitle:Label'Vie
+Acima,\bacima\b,retail,MA,,intitle:Acima
+Bimo,\bbimo\b,food,MA,,intitle:Bimo
+Delice,d[eé]lice\s*(foods|holding|dairy)?,food,TN,,intitle:Delice
+Vitalait,vitalait,food,TN,,intitle:Vitalait
+Randa,\branda\b,food,TN,,intitle:Randa
+Boga,\bboga\b,beverage,TN,,intitle:Boga
+Celtia Beer,celtia,beverage,TN,,intitle:Celtia Beer
+Poulina,poulina,food,TN,,intitle:Poulina
+Cevital,cevital,food,DZ,,intitle:Cevital
+Benamor,benamor,food,DZ,,intitle:Benamor
+Ifri,\bifri\b,beverage,DZ,,intitle:Ifri
+Rouiba,rouiba,beverage,DZ,,intitle:Rouiba
+Hamoud Boualem,hamoud\s*boualem,beverage,DZ,,intitle:Hamoud Boualem
+Selecto,\bselecto\b,beverage,DZ,,intitle:Selecto
+Namibia Breweries,namibia\s*breweries,beverage,NA,,intitle:Namibia Breweries
+Windhoek Lager,windhoek\s*(lager|beer)?,beverage,NA,,intitle:Windhoek Lager
+Tafel Lager,tafel\s*(lager)?,beverage,NA,,intitle:Tafel Lager
+Meatco,\bmeatco\b,food,NA,,intitle:Meatco
+Kgalagadi Breweries,kgalagadi\s*breweries,beverage,BW,,intitle:Kgalagadi Breweries
+St Louis Lager,st\.?\s*louis\s*(lager|beer),beverage,BW,,intitle:St Louis Lager
+Delta Beverages,delta\s*beverages,beverage,ZW,,intitle:Delta Beverages
+Dairibord,dairibord,food,ZW,,intitle:Dairibord
+National Foods,national\s*foods\s*(zimbabwe)?,food,ZW,,intitle:National Foods
+Zambian Breweries,zambian\s*breweries,beverage,ZM,,intitle:Zambian Breweries
+Mosi Lager,mosi\s*(lager|beer),beverage,ZM,,intitle:Mosi Lager
+Zambeef,zambeef,food,ZM,,intitle:Zambeef
+National Milling,national\s*milling,food,ZM,,intitle:National Milling
+Trade Kings,trade\s*kings,food,ZM,,intitle:Trade Kings
+Cervejas de Mocambique,cervejas\s*de\s*mo[cç]ambique,beverage,MZ,,intitle:Cervejas de Mocambique
+2M Beer,\b2m\b\s*(beer|cerveja)?,beverage,MZ,,intitle:2M Beer
+Laurentina,laurentina,beverage,MZ,,intitle:Laurentina
+Manica,\bmanica\b,beverage,MZ,,intitle:Manica
+Cuca Beer,\bcuca\b,beverage,AO,,intitle:Cuca Beer
+N'Gola,n'?\s*gola,beverage,AO,,intitle:N'Gola
+Refriango,refriango,beverage,AO,,intitle:Refriango
+Bralirwa,bralirwa,beverage,RW,,intitle:Bralirwa
+Primus Beer,primus\s*(beer|b[rè]re)?,beverage,RW,,intitle:Primus Beer
+Mutzig,\bmutzig\b,beverage,RW,,intitle:Mutzig
+Bralima,bralima,beverage,CD,,intitle:Bralima
+Turbo King,turbo\s*king,beverage,CD,,intitle:Turbo King
+SABC Cameroon,\bsabc\b\s*(cameroon|brasseries)?,beverage,CM,,intitle:SABC Cameroon
+Les Brasseries,les\s*brasseries,beverage,CM,,intitle:Les Brasseries
+BB Lome,\bbb\b\s*lom[eé],beverage,TG,,intitle:BB Lome
+Awooyo,awooyo,beverage,TG,,intitle:Awooyo
+Sobebra,sobebra,beverage,BJ,,intitle:Sobebra
+Benin Boissons,b[eé]nin\s*boissons,beverage,BJ,,intitle:Benin Boissons
+BRAKINA,brakina,beverage,BF,,intitle:BRAKINA
+Sodibo,sodibo,beverage,BF,,intitle:Sodibo
+SOBRAGA,sobraga,beverage,GA,,intitle:SOBRAGA
+Regab,r[eé]gab,beverage,GA,,intitle:Regab
+THB Madagascar,\bthb\b\s*(madagascar)?,beverage,MG,,intitle:THB Madagascar
+Three Horses Beer,three\s*horses\s*beer,beverage,MG,,intitle:Three Horses Beer
+Phoenix Beverages,phoenix\s*(beverages|beer),beverage,MU,,intitle:Phoenix Beverages
+Blue Marlin,blue\s*marlin,beverage,MU,,intitle:Blue Marlin
+Eswatini Beverages,eswatini\s*beverages,beverage,SZ,,intitle:Eswatini Beverages
+Sibebe,\bsibebe\b,beverage,SZ,,intitle:Sibebe
+Maluti Mountain Brewery,maluti\s*(mountain)?,beverage,LS,,intitle:Maluti Mountain Brewery
+Banjul Breweries,banjul\s*breweries,beverage,GM,,intitle:Banjul Breweries
+Julbrew,julbrew,beverage,GM,,intitle:Julbrew
+Sierra Leone Brewery,sierra\s*leone\s*brewery,beverage,SL,,intitle:Sierra Leone Brewery
+Monrovia Breweries,monrovia\s*breweries,beverage,LR,,intitle:Monrovia Breweries
+Gala Beer,gala\s*beer,beverage,TD,,intitle:Gala Beer
+MTN,\bmtn\b(?!\s*(mountain|trail|hike|peak|summit)),telecom,ZA,mountain|trail|hike|overlook|summit|\bmtn\.,intitle:MTN
+Vodacom,vodacom,telecom,ZA,,intitle:Vodacom
+Safaricom,safaricom,telecom,KE,,intitle:Safaricom
+M-Pesa,m[\s\-_]?pesa,fintech,KE,,intitle:M-Pesa
+Telkom,\btelkom\b,telecom,ZA,,intitle:Telkom
+Cell C,cell\s*c\b,telecom,ZA,,intitle:Cell C
+Ethio Telecom,ethio\s*telecom|ethio\s*tele,telecom,ET,,intitle:Ethio Telecom
+Glo,\bglo\b(?!\s*(ssy|w|be)),telecom,NG,glossy|glow,intitle:Glo
+9mobile,9\s*mobile,telecom,NG,,intitle:9mobile
+Airtel Africa,airtel\s*(africa|nigeria|kenya|uganda|tanzania|rwanda|zambia|malawi|madagascar|niger|chad|gabon|congo)?,telecom,AF,,intitle:Airtel Africa
+Orange Africa,orange\s*(ci|c[oô]te|senegal|mali|burkina|niger|guinea|cameroun|cameroon|rdc|congo|madagascar|maroc|egypte|tunisie|botswana|liberia),telecom,AF,,intitle:Orange Africa
+Standard Bank,standard\s*bank,bank,ZA,,intitle:Standard Bank
+FNB,\bfnb\b|first\s*national\s*bank,bank,ZA,,intitle:FNB
+Absa,\babsa\b,bank,ZA,,intitle:Absa
+Nedbank,nedbank,bank,ZA,,intitle:Nedbank
+Capitec,capitec,bank,ZA,,intitle:Capitec
+Investec,\binvestec\b,bank,ZA,,intitle:Investec
+African Bank,african\s*bank,bank,ZA,,intitle:African Bank
+TymeBank,tyme\s*bank,bank,ZA,,intitle:TymeBank
+Discovery Bank,discovery\s*bank,bank,ZA,,intitle:Discovery Bank
+Old Mutual,old\s*mutual,insurance,ZA,,intitle:Old Mutual
+Sanlam,\bsanlam\b,insurance,ZA,,intitle:Sanlam
+Liberty,liberty\s*(group|holdings)?,insurance,ZA,,intitle:Liberty
+Momentum,momentum\s*(group|metropolitan)?,insurance,ZA,,intitle:Momentum
+OUTsurance,out\s*surance,insurance,ZA,,intitle:OUTsurance
+Santam,\bsantam\b,insurance,ZA,,intitle:Santam
+Hollard,hollard,insurance,ZA,,intitle:Hollard
+Discovery,\bdiscovery\b(?!\s*(bank|health|channel|education|card)),insurance,ZA,,intitle:Discovery
+Equity Bank,equity\s*bank,bank,KE,,intitle:Equity Bank
+KCB,\bkcb\b|kenya\s*commercial\s*bank,bank,KE,,intitle:KCB
+Co-operative Bank,co[\s\-]?operative\s*bank,bank,KE,,intitle:Co-operative Bank
+NCBA,\bncba\b,bank,KE,,intitle:NCBA
+I&M Bank,i\s*(&|and)\s*m\s*bank,bank,KE,,intitle:I&M Bank
+GTBank,gt\s*bank|guaranty\s*trust,bank,NG,,intitle:GTBank
+Access Bank,access\s*bank,bank,NG,,intitle:Access Bank
+Zenith Bank,zenith\s*bank,bank,NG,,intitle:Zenith Bank
+UBA,\buba\b|united\s*bank\s*for\s*africa,bank,NG,,intitle:UBA
+FirstBank,first\s*bank,bank,NG,,intitle:FirstBank
+Fidelity Bank,fidelity\s*bank,bank,NG,,intitle:Fidelity Bank
+Union Bank,union\s*bank,bank,NG,,intitle:Union Bank
+Sterling Bank,sterling\s*bank,bank,NG,,intitle:Sterling Bank
+Stanbic IBTC,stanbic\s*ibtc,bank,NG,,intitle:Stanbic IBTC
+Ecobank,ecobank,bank,AF,,intitle:Ecobank
+Commercial Bank of Ethiopia,commercial\s*bank\s*of\s*ethiopia|\bcbe\b,bank,ET,,intitle:Commercial Bank of Ethiopia
+Awash Bank,awash\s*bank,bank,ET,,intitle:Awash Bank
+Dashen Bank,dashen\s*bank,bank,ET,,intitle:Dashen Bank
+Bank of Abyssinia,bank\s*of\s*abyssinia|abyssinia\s*bank,bank,ET,,intitle:Bank of Abyssinia
+CRDB Bank,crdb\s*bank,bank,TZ,,intitle:CRDB Bank
+NMB Bank,\bnmb\b\s*bank,bank,TZ,,intitle:NMB Bank
+National Bank of Egypt,national\s*bank\s*of\s*egypt|\bnbe\b,bank,EG,,intitle:National Bank of Egypt
+Banque Misr,banque\s*misr,bank,EG,,intitle:Banque Misr
+CIB Egypt,\bcib\b\s*(egypt)?,bank,EG,,intitle:CIB Egypt
+Attijariwafa Bank,attijari\s*wafa,bank,MA,,intitle:Attijariwafa Bank
+Bank of Africa,bank\s*of\s*africa|\bbmce\b,bank,MA,,intitle:Bank of Africa
+Maroc Telecom,maroc\s*telecom|itissalat,telecom,MA,,intitle:Maroc Telecom
+Royal Air Maroc,royal\s*air\s*maroc,airline,MA,,intitle:Royal Air Maroc
+Ethiopian Airlines,ethiopian\s*airlines,airline,ET,,intitle:Ethiopian Airlines
+Kenya Airways,kenya\s*airways,airline,KE,,intitle:Kenya Airways
+South African Airways,south\s*african\s*airways,airline,ZA,,intitle:South African Airways
+EgyptAir,egypt\s*air,airline,EG,,intitle:EgyptAir
+Air Peace,air\s*peace,airline,NG,,intitle:Air Peace
+Arik Air,arik\s*air,airline,NG,,intitle:Arik Air
+Air Tanzania,air\s*tanzania,airline,TZ,,intitle:Air Tanzania
+RwandAir,rwand\s*air,airline,RW,,intitle:RwandAir
+Air Senegal,air\s*s[eé]n[eé]gal,airline,SN,,intitle:Air Senegal
+Air Cote d'Ivoire,air\s*c[oô]te\s*d'?\s*ivoire,airline,CI,,intitle:Air Cote d'Ivoire
+Air Algerie,air\s*alg[eé]rie,airline,DZ,,intitle:Air Algerie
+Tunisair,tunis\s*air,airline,TN,,intitle:Tunisair
+Air Mauritius,air\s*mauritius,airline,MU,,intitle:Air Mauritius
+TAAG Angola,\btaag\b,airline,AO,,intitle:TAAG Angola
+LAM Mozambique,\blam\b\s*mozambique,airline,MZ,,intitle:LAM Mozambique
+Air Botswana,air\s*botswana,airline,BW,,intitle:Air Botswana
+Uganda Airlines,uganda\s*airlines,airline,UG,,intitle:Uganda Airlines
+Zambia Airways,zambia\s*airways,airline,ZM,,intitle:Zambia Airways
+Air Zimbabwe,air\s*zimbabwe,airline,ZW,,intitle:Air Zimbabwe
+Shoprite,shop\s*rite,retail,ZA,,intitle:Shoprite
+Checkers,\bcheckers\b(?!\s*(hyper|sixty)),retail,ZA,,intitle:Checkers
+Pick n Pay,pick\s*n\s*pay,retail,ZA,,intitle:Pick n Pay
+Woolworths,woolworths,retail,ZA,,intitle:Woolworths
+Spar,\bspar\b(?!\s*(row|ring|tan|kle|bank)),retail,AF,sparrow|spartan|sparkle,intitle:Spar
+Massmart,massmart,retail,ZA,,intitle:Massmart
+Game Stores,\bgame\b\s*(stores|discounters)?,retail,ZA,,intitle:Game Stores
+Makro,\bmakro\b,retail,ZA,,intitle:Makro
+Clicks,\bclicks\b(?!\s*(and|&)),pharmacy,ZA,,intitle:Clicks
+Dis-Chem,dis\s*-?\s*chem,pharmacy,ZA,,intitle:Dis-Chem
+Mr Price,mr\.?\s*price,fashion,ZA,,intitle:Mr Price
+Foschini,foschini,fashion,ZA,,intitle:Foschini
+Edgars,\bedgars\b,fashion,ZA,,intitle:Edgars
+Ackermans,ackermans,fashion,ZA,,intitle:Ackermans
+PEP,\bpep\b(?!\s*(per|talk|si)),fashion,ZA,,intitle:PEP
+Truworths,truworths,fashion,ZA,,intitle:Truworths
+Cape Union Mart,cape\s*union\s*mart,retail,ZA,,intitle:Cape Union Mart
+Food Lover's Market,food\s*lover'?s,retail,ZA,,intitle:Food Lover's Market
+Boxer,\bboxer\b\s*(stores|supermarkets)?,retail,ZA,,intitle:Boxer
+Choppies,choppies,retail,BW,,intitle:Choppies
+Melcom,melcom,retail,GH,,intitle:Melcom
+Naivas,naivas,retail,KE,,intitle:Naivas
+Quick Mart,quick\s*mart,retail,KE,,intitle:Quick Mart
+Chandarana,chandarana,retail,KE,,intitle:Chandarana
+Jumia,jumia,ecommerce,AF,,intitle:Jumia
+Kilimall,kilimall,ecommerce,KE,,intitle:Kilimall
+Konga,\bkonga\b,ecommerce,NG,,intitle:Konga
+Takealot,takealot,ecommerce,ZA,,intitle:Takealot
+MultiChoice,multi\s*choice,media,ZA,,intitle:MultiChoice
+DStv,\bdstv\b,media,ZA,,intitle:DStv
+Showmax,showmax,media,ZA,,intitle:Showmax
+KykNET,kyk\s*net,media,ZA,,intitle:KykNET
+Huisgenoot,huisgenoot,media,ZA,,intitle:Huisgenoot
+Rapport,\brapport\b(?!\s*(eur|age)),media,ZA,,intitle:Rapport
+Netwerk24,netwerk\s*24,media,ZA,,intitle:Netwerk24
+SABC,\bsabc\b(?!\s*(cameroon|brasseries)),media,ZA,,intitle:SABC
+Nation Media Group,nation\s*media,media,KE,,intitle:Nation Media Group
+Daily Nation,daily\s*nation,media,KE,,intitle:Daily Nation
+Punch Nigeria,\bpunch\b\s*(newspaper|nigeria)?,media,NG,,intitle:Punch Nigeria
+Vanguard Nigeria,\bvanguard\b\s*(ng|nigeria|newspaper)?,media,NG,,intitle:Vanguard Nigeria
+ThisDay,this\s*day\s*(live|newspaper)?,media,NG,,intitle:ThisDay
+Al-Ahram,al\s*-?\s*ahram,media,EG,,intitle:Al-Ahram
+Al-Masry Al-Youm,al\s*-?\s*masry,media,EG,,intitle:Al-Masry Al-Youm
+Youm7,youm\s*7,media,EG,,intitle:Youm7
+Hespress,hespress,media,MA,,intitle:Hespress
+Le Matin,le\s*matin,media,MA,,intitle:Le Matin
+L'Economiste,l'?\s*[eé]conomiste,media,MA,,intitle:L'Economiste
+El Watan,el\s*watan,media,DZ,,intitle:El Watan
+Echorouk,echorouk,media,DZ,,intitle:Echorouk
+Ennahar,ennahar,media,DZ,,intitle:Ennahar
+La Presse Tunisie,la\s*presse\s*(tunisie|de\s*tunisie)?,media,TN,,intitle:La Presse Tunisie
+Mosaique FM,mosa[iï]que\s*fm,media,TN,,intitle:Mosaique FM
+Fraternite Matin,fraternit[eé]\s*matin,media,CI,,intitle:Fraternite Matin
+Le Soleil Senegal,le\s*soleil\s*(s[eé]n[eé]gal)?,media,SN,,intitle:Le Soleil Senegal
+New Vision Uganda,new\s*vision\s*(uganda)?,media,UG,,intitle:New Vision Uganda
+Daily Monitor,daily\s*monitor,media,UG,,intitle:Daily Monitor
+The Namibian,the\s*namibian,media,NA,,intitle:The Namibian
+Mmegi,\bmmegi\b,media,BW,,intitle:Mmegi
+The Herald Zimbabwe,the\s*herald\s*(zimbabwe)?,media,ZW,,intitle:The Herald Zimbabwe
+Zambia Daily Mail,zambia\s*daily\s*mail,media,ZM,,intitle:Zambia Daily Mail
+Jornal de Angola,jornal\s*de\s*angola,media,AO,,intitle:Jornal de Angola
+Naspers,naspers,media,ZA,,intitle:Naspers
+Sasol,sasol,energy,ZA,,intitle:Sasol
+Engen,\bengen\b,energy,ZA,,intitle:Engen
+Oando,oando,energy,NG,,intitle:Oando
+Seplat,seplat,energy,NG,,intitle:Seplat
+Sonatrach,sonatrach,energy,DZ,,intitle:Sonatrach
+Sonangol,sonangol,energy,AO,,intitle:Sonangol
+NNPC,\bnnpc\b,energy,NG,,intitle:NNPC
+Eskom,\beskom\b,energy,ZA,,intitle:Eskom
+KPLC,\bkplc\b|kenya\s*power,energy,KE,,intitle:KPLC
+ZESA,\bzesa\b,energy,ZW,,intitle:ZESA
+Dangote Cement,dangote\s*cement,construction,NG,,intitle:Dangote Cement
+BUA Cement,\bbua\b\s*cement,construction,NG,,intitle:BUA Cement
+Lafarge Africa,lafarge\s*(africa)?,construction,AF,,intitle:Lafarge Africa
+Suez Cement,suez\s*cement,construction,EG,,intitle:Suez Cement
+Ciments du Maroc,ciments?\s*du\s*maroc,construction,MA,,intitle:Ciments du Maroc
+PPC Cement,\bppc\b\s*(cement|ltd)?,construction,ZA,,intitle:PPC Cement
+Sephaku,sephaku,construction,ZA,,intitle:Sephaku
+AfriSam,afrisam,construction,ZA,,intitle:AfriSam
+Veldskoen,\bveldskoen\b,fashion,ZA,,intitle:Veldskoen
+Boerboel Wear,boerboel,fashion,ZA,,intitle:Boerboel Wear
+MaXhosa Africa,ma\s*xhosa,fashion,ZA,,intitle:MaXhosa Africa
+Lukhanyo Mdingi,lukhanyo\s*mdingi,fashion,ZA,,intitle:Lukhanyo Mdingi
+Qhubeka,qhubeka,nonprofit,ZA,,intitle:Qhubeka
+Spoornet,spoornet,transport,ZA,,intitle:Spoornet
+uShaka Marine World,u\s*shaka,tourism,ZA,,intitle:uShaka Marine World
+Iziko Museums,\biziko\b,tourism,ZA,,intitle:Iziko Museums
+Game,\bgame\b,brand,ZA,video|board game|football|soccer|rugby|cricket|hunting|game reserve|game drive|olympic|match,intitle:Game
+Chicken Republic,chicken\s*republic,brand,NG,,intitle:Chicken Republic
+Weg!,\bweg\b,brand,ZA,\broad\b|street|german|autobahn|motorway|highway,intitle:Weg!
+BraaiBoy,braai\s*boy,brand,ZA,,intitle:BraaiBoy
+Bayede!,bayede,brand,ZA,,intitle:Bayede!
+Iziko,iziko,brand,ZA,,intitle:Iziko
+Mzansi Magic,mzan[sz]i\s*magic,brand,ZA,,intitle:Mzansi Magic
+KwaZulu,kwa\s*zulu,brand,ZA,zulu people|warrior|dance|battle|history,intitle:KwaZulu
+Ndalo Media,ndalo,media,ZA,,intitle:Ndalo Media

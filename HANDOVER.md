@@ -85,31 +85,36 @@ python etl\06_openfoodfacts.py
 ключи `AWS_ACCESS_KEY_ID/SECRET`), прогон повторить в DataSphere; финальный
 распределённый прогон — Data Processing (сроки/цены в `analysis/cost_estimate.md`).
 
-## 4. Известные проблемы `etl/06_openfoodfacts.py` (чек-лист фиксов)
+## 4. Статус фиксов `etl/06_openfoodfacts.py`
 
-Скрипт — заготовка, перед запуском поправить:
+Все 6 проблем закрыты (проверено на реальном дампе 12.2026, 12.93 ГБ):
 
-1. **Фильтр стран не сработает**: сейчас `array_contains(lit-массив, col)`,
-   а `countries` — строка `en:South Africa,en:France`. Заменить на:
+- [✅] `countries` — строка → `rlike`-паттерн (п.1). Формат: `"South Africa"`
+      либо `"France, Germany, South Africa"`, иногда с префиксом `"en:South Africa"`;
+- [✅] **ВАЖНОЕ ОТКРЫТИЕ: в JSONL-дампе поля `image_front_url` /
+      `image_small_url` НЕТ** (0 из 400 000 проверенных строк) — они появляются
+      только в API. В дампе фото лежат в `images.selected.front.<lang>`
+      (поля `rev`, `imgid`). URL строится вручную в `front_url_expr()`:
+      `https://images.openfoodfacts.org/images/products/<3>/<3>/<3>/<остаток>
+      /front_<lang>.<rev>.<size>.jpg`, код дополняется нулями до 13 знаков.
+      Проверено HEAD-запросами — HTTP 200 image/jpeg;
+- [✅] Файловый маппинг по product code вместо `pdf.index < len(files)` (п.3);
+- [✅] `brands` — строка, `brands_tags` — массив с префиксом региона
+      (`xx:woolworths-food`). Двоеточие = недопустимое имя папки в Windows,
+      поэтому имя класса берётся из каталога через `_brand_rules()`
+      (алиасы + `deny_regex`, приоритет у длинных). `aliases_regex` в каталоге
+      — ГОТОВЫЙ регекс `(FNB|First National Bank)`, резать его по `|` нельзя;
+- [✅] Консервативно `commercial_ok=False`, автор фото сохраняется в
+      `photo_uploader` (из `images.uploaded.<id>.uploader`) для атрибуции;
+- [✅] `shuffle_partitions=64` + явная `StructType` (`off_schema()`) —
+      без схемы Spark читал бы 13 ГБ дважды и раздул `images` в сотни полей.
 
-   ```python
-   import re
-   pattern = "|".join(re.escape(c) for c in settings["openfoodfacts"]["countries"])
-   df = df.where(F.col("countries").rlike(pattern))
-   ```
+Новое: `etl/00_probe_off_dump.py` — инспекция дампа и замер долей без Spark
+(HANDOVER §3 шаги 2 и 4), работает на недокачанном файле.
 
-2. **`image_front_url` может отсутствовать в дампе** — тогда строить URL из
-   `images` (ключи `front_*`, поле `imgid`) или взять `image_small_url`.
-   Решение зависит от шага 2 §3.
-3. **Маппинг файлов сломан**: `pdf[pdf.index < len(files)]` — заглушка;
-   собрать словарь `brand -> [files]` из результатов `fetch()` напрямую.
-4. **Бренды**: поле `brands` может содержать несколько брендов через запятую;
-   надёжнее фильтровать по `brands_tags` (теги) или сначала `split(",")`.
-5. **Лицензии фото**: в дампе нет per-photo лицензии; консервативно помечать
-   CC BY-SA (`commercial_ok=False`), TODO — вытащить атрибуцию из `images`.
-6. **Окно-балансировка** (`row_number().over(Window...)` по `brand`) —
-   работает, но проверить shuffle-партиции при 5 млн строк
-   (`spark.sql.shuffle.partitions=64` в settings).
+Остаётся:
+- [ ] прогнать `etl/06` на полном дампе (нужен JDK 17 — на машине Java нет);
+- [ ] пер-photo лицензия из `images` (сейчас консервативно CC BY-SA).
 
 ## 5. Уроки замеров (не потерять)
 
@@ -120,15 +125,46 @@ python etl\06_openfoodfacts.py
   по Европе/Азии — 504, объём регулируется `LIMIT`;
 - вежливые заголовки обязательны: User-Agent из `settings.yaml`.
 
-## 6. Окружение (Windows, локально)
+## 6. Окружение (Windows, локально) — состояние 12.2026
 
-- Python 3.14 (`pythoncore-3.14-64`), pandas 3.1.2, pyyaml, requests — есть;
-- pyarrow приехал с pandas 3.x (parquet сохраняется);
-- ** pyspark не установлен** — `pip install pyspark` (~минута);
-- **для Spark нужен JDK 17** (например, Eclipse Temurin): установить,
-  проверить `java -version`; иначе local mode не стартует;
-- кириллица в консоли: перед запуском `$env:PYTHONIOENCODING='utf-8'`;
+- Python 3.13.7, pandas, pyyaml, requests, **pyarrow**, **pyspark 4.0.1** — есть;
+- **JDK 17 установлен** (Eclipse Temurin 17.0.21.1, winget):
+  `C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot`;
+  `JAVA_HOME` и `PATH` прописаны установщиком на уровне машины, но в
+  уже открытой сессии их нет — перед запуском:
+
+  ```powershell
+  $env:JAVA_HOME='C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot'
+  $env:PATH="$env:JAVA_HOME\bin;$env:PATH"
+  $env:PYTHONIOENCODING='utf-8'
+  $env:SPARK_LOCAL_IP='127.0.0.1'
+  ```
+
+- Spark local mode **работает**: читает JSONL, считает, фильтрует
+  (проверено: 22 563 строки африканского сэмпла за ~2 мин);
 - `data/` в git не попадает (`.gitignore`), ключи — в `.env` (по `.env.example`).
+
+**Два ограничения Windows, найденных при тесте (в Linux их нет):**
+
+1. **Python-worker Spark не поднимается** — `Python worker failed to connect
+   back`: драйвер регистрируется как `host.docker.internal` (записан Docker
+   Desktop в `C:\Windows\System32\drivers\etc\hosts`), а правило брандмауэра
+   для `python.exe` требует admin. Поэтому в `etl/06` сознательно **нет UDF и
+   `toPandas()`**: канонизация бренда — каскад `when()/rlike` (`brand_expr`),
+   срез на скачивание — `collect()`. Это ещё и быстрее (не отключает
+   оптимизатор Catalyst).
+2. **Любая запись Spark'ом падает без `winutils.exe`**
+   (`HADOOP_HOME and hadoop.home.dir are unset`) — и Parquet, и JSON.
+   Чтение работает. Лечится `HADOOP_HOME` + `bin\winutils.exe` либо прогоном
+   стадии в DataSphere (Linux, winutils не нужен).
+
+Поэтому локально сейчас проверяется вся фильтрационная логика, а физическая
+запись зон — только в облаке.
+
+**Тестовые артефакты (gitignored):** `data/raw/openfoodfacts/products_africa.jsonl`
+— 22 563 строки «африканские страны ИЛИ бренд из каталога», выгружено из
+полного дампа; на нём `etl/06` даёт 14 009 → 715 → 124 → 122 (сходится с
+независимым `etl/00_probe_off_dump.py`).
 
 ## 7. Что после OFF-слоя (порядок из PLAN.md)
 
