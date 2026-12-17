@@ -1,0 +1,9 @@
+{
+  "arch": "ViT-B-32",
+  "prompt": "a photo featuring the {} logo or brand sign",
+  "min_class_size": 1,
+  "test_n": 512,
+  "n_classes": 85,
+  "top1": 0.4707,
+  "top5": 0.6406
+}

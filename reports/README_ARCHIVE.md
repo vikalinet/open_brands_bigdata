@@ -50,14 +50,18 @@ report.md / report.docx / presentation.pptx
 pip install -r requirements.txt
 
 # 1. ETL из исходных дампов (18,9 ГБ + 12,93 ГБ, скачиваются отдельно)
-python etl/01_parse_commons_dump.py --all-rows        # 151 024 555 строк, ~25 мин на 4 ядрах
+python etl/01_parse_commons_dump.py                    # 151 млн строк -> 1,93 млн кандидатов, ~64 мин
+python etl/02_filter_candidates.py
+python etl/03_download_candidates.py
+python etl/04_ocr_gate.py
 python etl/06_openfoodfacts.py --any-country --workers 8
+python etl/05_build_parquet.py
 
 # 2. Сплиты и обучение
 python tools/brands/build_splits_v2.py
 python training/train_cls.py --stage pretrain --epochs 5
 python training/train_cls.py --stage finetune --epochs 12 \
-    --manifest data/curated/splits_v2.parquet
+    --min-class-size 3 --manifest data/curated/splits_v2.parquet
 
 # 3. Метрики и графики
 python training/clip_baseline.py --manifest data/curated/splits_v2.parquet

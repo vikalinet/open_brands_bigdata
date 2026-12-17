@@ -1,219 +1,243 @@
-# Big Data: распознавание брендов по фотографиям
+# Big Data: распознавание брендов по фотографиям на открытых данных
 
 **Итоговый проект курса «Big Data» — Фамилия Имя, группа №___**
 
-Система мониторинга присутствия брендов в фотографиях из открытых источников:
-ETL-пайплайн на больших данных фильтрует миллионы записей метаданных и готовит
-обучающий датасет для распознавания африканских брендов — класса, который
-отсутствует в мировых логодатасетах. Два домена: уличные фото (вывески,
-витрины, транспорт) и продуктовые фото (упаковки, полки магазинов).
+Система мониторинга присутствия брендов на фотографиях из открытых источников:
+Spark-ETL фильтрует метаданные Wikimedia Commons и дамп Open Food Facts,
+OCR-гейт и лицензионный фильтр собирают датасет, а EfficientNet-B0
+классифицирует бренд на уличных фото и упаковках. Второй домен (packshots
+Open Food Facts) проверен отдельно: добавление полки к уличным фото даёт
++0,8 п.п. top-1 и **+9,8 п.п. macro-F1**.
 
-> Детальный план работ, календарь на 4 недели и риски — `PLAN.md`.
-> DAG пайплайна — `dag/pipeline_dag.md`.
-
-## 1. Бизнес-задача
-
-Маркетинговым агентствам и бренд-менеджерам нужно понимать, как часто и в каком
-контексте бренд виден «в природе»: витрины, транспорт, полки магазинов.
-Ручная разметка стоит дорого и не масштабируется. Проект решает задачу
-автоматически: пайплайн собирает фото под свободными лицензиями, очищает их
-и обучает модели классификации и детекции логотипов.
-
-## 2. Данные
-
-| Слой | Источник | Объём | Роль | Лицензии |
-|---|---|---|---|---|
-| Raw metadata | SQL-дамп `image` Wikimedia Commons | ~110 млн строк, 2–4 ГБ gzip | big data для Spark-фильтрации | уточняется через API |
-| Реальные уличные фото | Commons/Openverse API (пайплайн `tools/brands`) | 433+ фото, 53+ бренда | fine-tuning + тест | PD/CC0/CC BY/CC BY-SA |
-| Open Food Facts + семейство (Products/Beauty/Pet Food) | JSONL-дамп products, фото упаковок | 10⁵–10⁶ записей | продуктовый домен, предобучение | ODbL + CC BY-SA/CC0 |
-| Открытые фото-API | Unsplash, Pexels, Wikidata P154 | 10³–10⁵ фото/логотипов | street-домен + ассеты для синтетики | Unsplash License, Pexels License, PD-textlogo |
-| Публичный логодатасет | OpenLogo (~27 тыс.) / LogoDet-3K (158 тыс.) | 10⁴–10⁵ фото | предобучение классификатора | смешанные CC / research-only |
-| Синтетика | логотипы PD-textlogo + фоны | 50–100 тыс. композитов | обучение детекции, bbox по построению | — |
-
-**Политика лицензий — сбор под коммерческое использование:**
-
-- по умолчанию включён режим `strict`: принимаются только безусловно
-  коммерчески безопасные лицензии — **CC0, PD/PD-textlogo, PDM, CC BY**
-  (с атрибуцией автора);
-- **NC/ND отсекаются всегда** — NC это и есть «некоммерческая» лицензия;
-- нюанс про CC BY-SA: эта лицензия *разрешает* коммерческое использование,
-  её условие — share-alike при распространении производных произведений;
-  юридически неопределён только статус *весов* обученной модели. Поэтому
-  CC BY-SA принимается лишь опционально (режим `research`) и каждая такая
-  запись помечается `commercial_ok=False`;
-- итог: один датасет обслуживает оба сценария — учебный (все фото) и
-  коммерческий (`WHERE commercial_ok`). Полная таблица — §10, детали `PLAN.md` §11.
-
-> Каталог дополнительных открытых источников с коммерчески безопасными
-> лицензиями (семейство OFF, Wikidata P154, Unsplash/Pexels, USPTO) —
+> Отчёт: `reports/report.md` / `reports/report.docx` (10 рисунков встроены).
+> Презентация: `reports/presentation.pptx` (7 слайдов).
+> Детальный план и обоснования: `PLAN.md`, `dag/pipeline_dag.md`,
 > `docs/open_data_sources.md`.
 
-## 3. Обоснование big data и фреймворка
+## 1. Ключевые цифры (замеры, декабрь 2026)
 
-- исходный объём (10⁷⁺ строк метаданных Commons, JSONL-дамп OFF) не помещается
-  в память одного процесса и оправдывает распределённую обработку;
-- Apache Spark выбран за: нативные Parquet/партиционирование, зрелую экосистему,
-  наличие managed-сервиса в Yandex Cloud (Data Processing), простой переход
-  local mode → кластер без изменения кода;
-- вычисления: один узел (Spark local mode в DataSphere) для разработки +
-  один прогон на кластере Data Processing (1 master + 2 worker) — время
-  обеих версий фиксируется для отчёта.
+| Показатель | Значение |
+|---|---|
+| Сырьё Commons | SQL-дамп `image`, **18,9 ГБ gzip, 151 024 555 строк** |
+| Сырьё Open Food Facts | JSONL-дамп, **12,93 ГБ, 4,95 млн записей** |
+| Кандидаты после парсинга/канонизации | 1 932 501 → **304 288** (223 бренда) |
+| Скачано через Commons API (3 волны) | 24 569 JPEG (4,6 ГБ) |
+| Прошли OCR-гейт | **2 122 фото, 124 бренда** (проход 8,6%) |
+| Packshots OFF | 2 820 скачано; **1 293** вошли в curated (пересечение 65 брендов) |
+| **Итоговый curated-датасет** | **3 415 фото, 124 класса** (509 МБ, Parquet+ZSTD/WebP) |
+| Сплиты (pHash-кластеры) | train 2 394 / val 505 / test 516 |
+| Лицензии | CC BY-SA 2 565, PD 458, CC BY 238, CC0 154; коммерчески пригодны 850 |
+| Качество меток (64 уличных класса) | 30 clean / 17 mixed / 17 noise (`config/brand_quality.json`) |
+| **EfficientNet-B0, 119 классов** | **top-1 0,5156 · top-5 0,6680 · macro-F1 0,4041** |
+| CLIP ViT-B-32 zero-shot (85 классов) | top-1 0,4707 · top-5 0,6406 |
+| На 38 верифицированных (clean) брендах | top-1 **0,5973** · top-5 0,7651 |
 
-## 4. Архитектура
+## 2. Бизнес-задача
 
-```mermaid
-flowchart LR
-  A1[SQL-дамп Commons\n~110M строк] --> B1
-  A2[Open Food Facts\nJSONL-дамп] --> B3
-  A3[OpenLogo] --> B5
-  subgraph SPARK[Apache Spark]
-    B1[01 parse dump\nSQL→Parquet] --> B2[02 filter\nкаталог брендов]
-    B2 --> B3[03 download\nлицензии strict]
-    B3 --> B4[04 OCR-гейт\npHash-кластеры]
-    B4 --> B5[05 build parquet\nпартиции industry/brand]
-    A2 --> B6[06 OFF filter\ncountries+brands] --> B4
-  end
-  B5 --> C[curated/\nметаданные + сплиты]
-  C --> D1[train_cls\ntimm 2 стадии]
-  C --> D2[clip_baseline\nzero-shot]
-  E[synthesis\nbbox по построению] --> D3[train_det\nYOLOv8]
-  D1 & D2 & D3 --> F[(Object Storage\nmodels/ + metrics/)]
-  F --> G[дашборды\nотчёт, презентация]
+Бренд-мониторинг — систематическое наблюдение за присутствием брендов в
+визуальном поле: на улицах, вывесках, в транспорте и на продуктовых полках.
+Сейчас это ручная работа мерчандайзеров; проект автоматизирует её на
+открытых данных с явными лицензиями. Два домена:
+
+- **street** — уличные фото: вывески, фасады, рекламные щиты;
+- **product** — packshots: упаковки продуктов на полке.
+
+## 3. Данные и лицензии
+
+| Слой | Источник | Объём | Роль |
+|---|---|---|---|
+| Метаданные Commons | SQL-дамп `image` (Wikimedia) | 18,9 ГБ, 151 024 555 строк | big data для Spark-фильтрации |
+| Уличные фото | Commons API (3 волны, адаптивный добор) | 2 122 фото, 124 бренда | fine-tuning + тест |
+| Продукты OFF | JSONL `products.jsonl.gz` | 12,93 ГБ, 4,95 млн записей | второй домен, pretrain + fine-tuning |
+| Каталог брендов | `config/brands_catalog.csv` | 459 брендов, 465 правил | канонизация, `deny_regex` от омонимов |
+
+Политика лицензий:
+
+- режим `research` (использован в датасете): CC0, PD/PD-textlogo, PDM, CC BY,
+  CC BY-SA; **NC/ND отсекаются всегда**;
+- каждая запись хранит `author`, `source_url`, `license`;
+- CC BY-SA помечается `commercial_ok=False`: коммерчески пригодны 850 фото
+  (CC0/PD/CC BY), для исследования доступны все 3 415;
+- фото с распознаваемыми лицами отсекаются YuNet-фильтром (`tools/brands/faces.py`).
+
+## 4. Обоснование big data и Spark
+
+- 151 млн строк Commons и 4,95 млн записей OFF (31,8 ГБ сжатых дампов) не
+  помещаются в память одного процесса и требуют распределённой обработки.
+- Apache Spark выбран за нативные Parquet/партиционирование, `when()`-каскад
+  вместо UDF (оптимизатор Catalyst не отключается), `local[*]` → кластер без
+  смены кода. Наивный `crossJoin` 151 млн × 459 невыполним — в `etl/02`
+  один `rlike` + каскад `when()` с приоритетом длинных правил.
+- **Оговорка о развёртывании:** все прогоны выполнены на одном узле (VPS
+  Beget, 4 vCPU, 5,8 ГБ RAM), Spark в режиме `local[*]`. Кластер Yandex Data
+  Processing и бакет Object Storage не создавались — не было платёжного
+  аккаунта; это явно указано в отчёте (§6.3) и `analysis/cost_report.md`.
+  Критерий обработки допускает один узел вычислений с такой оговоркой.
+- Big data здесь — стадия ETL: из 151 млн строк в датасет попадает 3 415
+  изображений, фильтрация и есть суть работы.
+
+## 5. Архитектура и хранение
+
+Полная схема — в `reports/report.md` (§1.4) и `dag/pipeline_dag.md`.
+
+```
+Commons SQL-дамп 18,9 ГБ ──01 Python-поток──> Parquet+ZSTD 41 МБ (1,93 млн кандидатов)
+        ──02 Spark: канонизация бренда──> 304 288 кандидатов, 223 бренда
+        ──03 Commons API: скачивание (3 волны)──> 24 569 JPEG
+        ──04 RapidOCR + pHash + лица──> 2 122 фото, 124 бренда
+OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 записей / packshots
+        ──05 консолидация (Parquet+ZSTD, industry/brand)──>
+             curated: 3 415 фото, 124 класса (509 МБ)
+        ──> pretrain (product/logo) ──> finetune (бренды, 119 классов)
+        ──> CLIP ViT-B-32 zero-shot baseline
 ```
 
-## 5. Хранение
+**Хранение:** медальон `raw/ → staged/ → curated/` (локальные зоны, gitignored);
+целевое облачное хранилище — Yandex Object Storage (`BM_STORAGE=s3`).
+Приёмы оптимизации: Parquet + ZSTD, WebP q85, партиционирование
+`first_letter` (27 партиций) и `industry/brand` (17 отраслей / 124 бренда),
+батчи по 500 тыс. строк против small files, явные схемы (`StructType` /
+`pa.schema`). Скрипт загрузки производных слоёв в бакет —
+`tools/cloud/upload_artifacts.py` (исключает `raw/`, ~660 МБ).
 
-Yandex Object Storage (S3) — обоснование: изображения это blobs, которые
-неудобно держать в БД; S3 дешевле и масштабируется без предела; интегрирован
-с DataSphere и Data Processing; требуется заданием.
+## 6. Результаты обучения
 
-Оптимизация хранения: зонирование `raw/ → staged/ → curated/` (medallion),
-Parquet + ZSTD для таблиц, WebP для картинок, партиционирование
-`industry/brand`, tar-шарды для обучающих выборок.
+Обучение на CPU (VPS, 4 vCPU): pretrain 905 с (5 эпох), finetune 2 384 с
+(22 эпохи). Архитектура — **EfficientNet-B0 @224px** (ConvNeXt-tiny в
+используемой версии timm не обучался, проверено на синтетике; val/test
+переведены на детерминированные Resize+CenterCrop).
 
-## 6. Пайплайн обработки
+| Эксперимент (test) | Классов | N | top-1 | top-5 | macro-F1 |
+|---|---|---|---|---|---|
+| CLIP ViT-B-32 zero-shot | 85 | 512 | 0,4707 | 0,6406 | — |
+| Только улицы, ≥3 фото | 64 | 300 | 0,5433 | 0,7233 | 0,3436 |
+| Только улицы, все | 113 | 317 | 0,5080 | 0,6656 | 0,3059 |
+| **Улицы + Open Food Facts** | **119** | **516** | **0,5156** | **0,6680** | **0,4041** |
+| То же, 38 чистых брендов | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
 
-Полный DAG: `dag/pipeline_dag.md`. Шесть пунктов критерия обработки закрываются
-стадиями `etl/01..06_*.py` (смена форматов, схема, сжатие, партиционирование,
-кеш, DAG).
+Главные выводы:
 
-## 7. Модели
+1. **Второй домен (OFF) даёт +0,8 п.п. top-1 и +9,8 п.п. macro-F1** —
+   выигрывают редкие классы long-tail.
+2. **Шум меток — ограничитель, но не единственная причина ошибок:** ручной
+   аудит 64 уличных классов дал 30 clean / 17 mixed / 17 noise; на чистых
+   брендах top-1 0,5973. Крупный разнородный класс работает как «мусорная
+   корзина» ошибок.
+3. **Невоспроизводимость на малом наборе:** ранее полученные 0,5967 (64
+   класса) при повторном прогоне не подтвердились (0,5433) — разброс ±5 п.п.
+   из-за другого pretrain-чекпойнта; в отчётности только воспроизводимые числа.
+4. Переход 160 → 224px дал +5 п.п. top-1 на раннем эксперименте: на 160px
+   мелкие вывески неразличимы.
 
-1. **Классификация** (`training/train_cls.py`, timm + PyTorch): 2 стадии —
-   предобучение на public_logos + OFF + синтетике, затем fine-tuning на
-   африканских брендах. Метрики: top-1/top-5, macro-F1, confusion matrix.
-2. **CLIP zero-shot baseline** (`training/clip_baseline.py`) для long-tail.
-3. **Детекция** (`training/train_det.py`, YOLOv8): предобучение на синтетике,
-   fine-tuning на псевдо-bbox из OCR; честный тест на ручной разметке.
+*Примечание:* число 0,5973 на 38 чистых брендах относится к итоговой
+конфигурации 119 классов и приведено в отчёте; ранние эксперименты на
+64 классах (0,547 / 0,597) в отчёт не выносятся как невоспроизводимые.
 
-## 8. Воспроизведение
+Метрики и артефакты: `data/metrics/` (JSON/CSV), графики —
+`reports/figures/` (18 PNG, генерируются `analysis/dashboards.py`),
+чекпойнты — `models/final/` и `models/cls/`. Архивы для сдачи —
+`dist/brand_monitoring_dataset_v2.tar.gz` (~533 МБ) и
+`dist/brand_monitoring_artifacts.tar.gz` (~47 МБ), см.
+`reports/README_ARCHIVE.md`.
 
-### Создание репозитория с нуля
+## 7. Воспроизведение
+
+### Окружение
 
 ```bash
-cd brand-monitoring
-git init
-git add .
-git commit -m "Initial project skeleton"
-# создать пустой репозиторий на GitHub, затем:
-git remote add origin https://github.com/<логин>/brand-monitoring.git
-git branch -M main
-git push -u origin main
-```
-
-Перед запуском: `cp .env.example .env` и заполнить ключи Yandex Cloud;
-каталог брендов скопировать в `config/brands_catalog.csv`
-(пример — `brands_catalog.example.csv`); перенести пайплайн сбора из
-`D:\projects\Logo\tools\brands` по инструкции в `tools/README.md`.
-
-### Порядок запуска стадий
-
-```bash
-# 0. окружение
-python -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\activate
+python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env                             # заполнить ключи Yandex Cloud
-
-# 1. данные: скачать commonswiki-latest-image.sql.gz с
-#    https://dumps.wikimedia.org/commonswiki/latest/ в data/raw/commons_dump/
-
-# 2. ETL (Spark local mode; в DataSphere запускается в ноутбуке)
-python etl/01_parse_commons_dump.py
-python etl/02_filter_candidates.py
-python etl/03_download_candidates.py             # медленно: API + скачивание
-python etl/04_ocr_gate.py
-python etl/06_openfoodfacts.py
-python etl/05_build_parquet.py
-
-# 3. синтетика
-python synthesis/make_synthetic.py
-python synthesis/ocr_pseudo_bbox.py
-
-# 4. обучение (GPU-конфигурация DataSphere)
-python training/train_cls.py --stage pretrain
-python training/train_cls.py --stage finetune
-python training/clip_baseline.py
-python training/train_det.py
-python training/export_artifacts.py             # артефакты → s3://.../models/
-
-# 5. дашборды
-python analysis/dashboards.py
 ```
 
-Переменные окружения: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (static keys
-сервисного аккаунта), `BM_STORAGE=local|s3` (где лежат зоны данных).
+Нужны JDK 17 (Spark local mode), Python 3.10+; на Windows — `winutils.exe` /
+`hadoop.dll` (авто-подхватываются `etl/spark_session.py` из `tools/hadoop/bin`).
+Переменные для облака (опционально): `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `BM_BUCKET`, `BM_STORAGE=local|s3` (см. `.env.example`
+и `docs/yandex_cloud_setup.md`).
 
-### Статус кода
+### Полный цикл
 
-Скрипты `etl/`, `synthesis/`, `training/` — продуманные заготовки с явными
-TODO-маркерами, а не готовое production-решение. Перед первым реальным
-прогоном каждой стадии проверить:
+```bash
+# 0. Скачать дампы (не входят в git):
+#    commonswiki-latest-image.sql.gz -> data/raw/commons_dump/   (~18,9 ГБ)
+#    openfoodfacts-products.jsonl.gz -> data/raw/openfoodfacts/  (~12,93 ГБ)
+#    (проверить поля OFF: python etl/00_probe_off_dump.py)
 
-- парсер SQL-дампа на реальном файле (экранирование `\'` и `\\` в `img_name`);
-- формат bbox RapidOCR против рабочей версии в `tools/brands/collect_v2.py`;
-- нормализацию лицензий объединить с существующей из `collect_v2.py`
-  (сейчас две реализации — `etl/common.py` и сборщик);
-- Spark-конфиги при переходе local mode → Dataproc (`fs.s3a.*` уже заданы в
-  `etl/spark_session.py`).
+# 1. Уличный слой: Commons
+python etl/01_parse_commons_dump.py        # 151 024 555 строк -> 1 932 501 кандидат, ~64 мин
+python etl/02_filter_candidates.py         # канонизация брендов -> 304 288 кандидатов
+python etl/03_download_candidates.py --workers 8
+python etl/03_download_candidates.py --rate-file data/metrics/ocr_rate.json \
+       --target-per-brand 120              # адаптивный добор (волна 2; опционально)
+python etl/04_ocr_gate.py                  # OCR-гейт + pHash + лица -> 2 122 фото
 
-## 9. Структура репозитория
+# 2. Слой Open Food Facts
+python etl/06_openfoodfacts.py --any-country --workers 8
+
+# 3. Консолидация
+python etl/05_build_parquet.py             # metadata.parquet + splits.parquet
+python tools/brands/build_splits_v2.py     # splits_v2.parquet (улица + OFF)
+
+# 4. Обучение и оценка
+python training/train_cls.py --stage pretrain --epochs 5
+python training/train_cls.py --stage finetune --min-class-size 3 \
+       --manifest data/curated/splits_v2.parquet
+python training/clip_baseline.py --manifest data/curated/splits_v2.parquet
+python training/export_artifacts.py
+
+# 5. Метрики, графики, отчёт и презентация
+python tools/brands/build_histories.py
+python analysis/dashboards.py
+python tools/brands/md_to_docx.py reports/report.md reports/report.docx
+python tools/brands/make_presentation.py
+```
+
+> Если датасет уже распакован из `dist/brand_monitoring_dataset_v2.tar.gz`,
+> используйте готовый манифест `splits_v2_rel.parquet` (относительные пути)
+> вместо пересборки сплитов. Собрать графики и отчёт можно без дампов:
+> `data/metrics/` и изображения входят в архивы.
+
+## 8. Структура репозитория
 
 ```
 brand-monitoring/
-├── README.md, PLAN.md, dag/pipeline_dag.md
-├── config/          settings.yaml, brands_catalog.csv
-├── etl/             01..06 стадии Spark + common.py + spark_session.py
-├── synthesis/       генерация композитов, псевдо-bbox из OCR
-├── training/        train_cls, train_det, clip_baseline, export_artifacts
-├── analysis/        dashboards.py, cost_report.md
-├── tools/brands/    сборщик collect_v2.py (перенос из D:\projects\Logo)
-├── reports/         отчёт, презентация, figures/
-└── data/            (gitignored) локальные зоны, при BM_STORAGE=local
+├── README.md, PLAN.md, HANDOVER.md
+├── dag/                 pipeline_dag.md — DAG стадий
+├── docs/                open_data_sources.md, yandex_cloud_setup.md, STATUS_legacy.md
+├── config/              settings.yaml, brands_catalog.csv, brand_quality.json
+├── etl/                 00_probe_off_dump.py, 01..06 стадии, common.py, spark_session.py
+├── training/            train_cls.py, clip_baseline.py, train_det.py (вне объёма), export_artifacts.py
+├── synthesis/           make_synthetic.py, ocr_pseudo_bbox.py, fetch_logo_assets.py
+├── analysis/            dashboards.py, cost_estimate.md, cost_report.md
+├── tools/brands/        сбор, каталог, сплиты, md_to_docx.py, make_presentation.py
+├── tools/cloud/         upload_artifacts.py, reeval.py, evaluate_clean.py, make_notebooks.py
+├── notebooks/           4 ноутбука DataSphere (хранение, Spark, обучение, оценка)
+├── reports/             report.md/.docx, presentation.pptx, figures/, checklist
+├── dist/                архивы датасета и артефактов (gitignored)
+└── data/                зоны raw/staged/curated, metrics (gitignored; metrics в архиве)
 ```
 
-## 10. Правовые заметки
+## 9. Что не выполнено / ограничения
 
-| Источник | Лицензия | Коммерческое дообучение модели |
-|---|---|---|
-| Commons CC0 / PD / PDM | свободные | да, без условий |
-| Commons CC BY | атрибуция | да, с указанием автора (`author`, `source_url` в метаданных) |
-| Commons CC BY-SA | share-alike | допустимо; статус весов модели неопределён — в strict-режиме не собирается |
-| NC / ND | — | отсечены пайплайном всегда |
-| Open Food Facts | ODbL (данные) + CC BY-SA/CC0 (фото) | да, при share-alike производной базы |
-| Unsplash / Pexels | Unsplash License / Pexels License | да: коммерческое использование разрешено; продавать неизменённые копии фото нельзя |
-| LogoDet-3K | research-only | нет — только исследовательский вариант |
-| OpenLogo | смешанные CC (Flickr) | проверять пофото |
-| Синтетика с логотипами | PD-textlogo + фоны | обучение внутри — ок; продажа датасета — после проверки ТЗ |
+- **Yandex Cloud не запускался** (нет платёжного аккаунта): бакет Object
+  Storage, проект DataSphere и кластер Data Processing не создавались;
+  фактические расходы Yandex Cloud — 0 ₽, расчёт по тарифам — в
+  `analysis/cost_estimate.md` и `reports/report.md` §6.2.
+- **Детекция YOLOv8s и синтетика** — вне базового объёма заявки (код-
+  заготовки `synthesis/` и `training/train_det.py` есть).
+- **Один узел вычислений**: Spark работал в `local[*]`, кластерного замера
+  speedup нет; в отчёте это оговорено явно.
+- **Метки уличного слоя частично шумные** (30 clean / 17 mixed / 17 noise из
+  64 классов) — зафиксировано в `config/brand_quality.json` и отчёте.
+- **Яндекс Диск** с папкой «Проект_№Группы» и ссылки на облако — заполнить
+  после загрузки отчёта/создания ресурсов.
 
-- атрибуция хранится в метаданных каждой записи (`author`, `source_url`, `license`);
-- фото с крупными лицами отсекаются YuNet-фильтром;
-- товарные знаки: распознавание (номинативное использование) допустимо;
-  публикация/продажа датасета требует отдельной проверки;
-- не юридическое заключение: для реального коммерческого запуска — аудит юристов.
+## 10. Ссылки и затраты
 
-## 11. Затраты и уборка
-
-Предварительная оценка бюджета: `analysis/cost_estimate.md` — базовый
-сценарий ≈ 3 200 ₽ за проект (декабрь 2026, с тарифами и источниками).
-`analysis/cost_report.md` — таблица фактических затрат и чеклист удаления
-ресурсов (кластер Dataproc, ВМ, остановка проекта DataSphere) со скриншотами.
+- Код: https://github.com/vikalinet/open_brands_bigdata
+- Отчёт и презентация: `reports/report.docx`, `reports/presentation.pptx`
+- Архивы: `dist/brand_monitoring_dataset_v2.tar.gz`,
+  `dist/brand_monitoring_artifacts.tar.gz`
+- Затраты: `analysis/cost_estimate.md` (тарифы и 3 сценария, минимум
+  ≈110–190 ₽), `analysis/cost_report.md` (факт: 0 ₽ в Yandex Cloud,
+  реестр ресурсов и чеклист уборки)

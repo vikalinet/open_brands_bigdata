@@ -118,6 +118,10 @@ Commons SQL-дамп (18,9 ГБ)          OFF JSONL (12,93 ГБ)
 | `candidates_per_brand.png` | кандидаты до OCR-гейта |
 | `image_sizes.png` | разрешения после ETL |
 
+![Рис. 1. Воронка ETL: от 151 024 555 строк Commons до 3 415 фото](figures/etl_funnel.png)
+
+![Рис. 2. Распределение curated-датасета по брендам](figures/brands_curated.png)
+
 ---
 
 ## 2. Хранение данных
@@ -149,13 +153,16 @@ Storage), а не ClickHouse или PostgreSQL.
 
 Приёмы:
 
-1. **Parquet + ZSTD.** Метаданные 151 млн строк — 2,3 ГБ против 18,9 ГБ
-   сжатого SQL-дампа; колоночное хранение читает только нужные поля.
+1. **Parquet + ZSTD.** Сырой SQL-дамп 18,9 ГБ (151 024 555 строк) после
+   потокового Aho-Corasick-префильтра по каталогу брендов сжимается в
+   41 МБ Parquet+ZSTD (1 932 501 строка-кандидат, 27 партиций
+   `first_letter`). Колоночное хранение читает только нужные поля.
 2. **Партиционирование** дважды: `first_letter` на стадии 01 (27 партиций —
    обход лимита памяти при потоковом парсинге) и `industry/brand` в curated
-   (запросы по отрасли читают одну папку).
-3. **Борьба с small files:** батч по 500 тыс. строк перед сбросом в Parquet,
-   один файл на партицию-букву.
+   (17 отраслей / 124 бренда; запросы по отрасли читают одну папку).
+3. **Борьба с small files:** батч по 500 тыс. отобранных строк перед записью
+   Parquet — 1,93 млн кандидатов дают 31 файл на 27 партиций вместо сотен
+   мелких файлов.
 4. **Явная схема** (`StructType` в `off_schema()`): без неё Spark вытягивал
    бы вложенные `images` в сотни полей и читал 13 ГБ дважды.
 
@@ -165,7 +172,7 @@ Storage), а не ClickHouse или PostgreSQL.
 
 | # | Стадия | Вход → выход | Время (замер) |
 |---|---|---|---|
-| 01 | Парсинг SQL-дампа | 18,9 ГБ → 2,3 ГБ Parquet, 151 024 555 строк | **24,5 мин** (102 583 строк/с) |
+| 01 | Парсинг SQL-дампа + префильтр по каталогу | 18,9 ГБ / 151 024 555 строк → 41 МБ Parquet, 1 932 501 кандидат | **64,2 мин** (39 183 строк/с) |
 | 02 | Канонизация бренда | 1,93 млн → 304 288 кандидатов | 22 мин |
 | 03 | Скачивание | Commons API → 24 569 JPEG | ~3 волны |
 | 04 | OCR-гейт | 24 569 → 2 122 фото | RapidOCR, 3 процесса |
@@ -173,7 +180,7 @@ Storage), а не ClickHouse или PostgreSQL.
 | 06 | OFF | 12,93 ГБ JSONL → 2 820 продуктов | Spark, 4 потока |
 
 Использованные сервисы: локальные зоны и VPS (Beget), Commons API,
-Open Food Facts дамп, RapidOCR, GitHub (код), Яндекс Диск (артефакты).
+Open Food Facts дамп, RapidOCR, GitHub (код).
 
 ---
 
@@ -184,32 +191,92 @@ Open Food Facts дамп, RapidOCR, GitHub (код), Яндекс Диск (ар
 ### 3.1. Изменение типа файлов
 
 - **SQL → Parquet:** `etl/01_parse_commons_dump.py` читает gzip-поток
-  (блок 4 МиБ), режет по границе кортежей, извлекает
-  `(img_name, img_size, img_width, img_height)` и пишет Parquet по буквам.
+  (блок 4 МиБ), режет по границе кортежей, прогоняет имя файла через
+  Aho-Corasick по алиасам каталога брендов (префильтр), извлекает
+  `(img_name, img_size, img_width, img_height)` и пишет Parquet+ZSTD по
+  буквам `first_letter`. Из 151 024 555 строк дампа в Parquet остаётся
+  1 932 501 кандидат (41 МБ).
 - **JPEG → WebP:** `etl/04_ocr_gate.py` конвертирует с quality 85 —
-  датасет 485 МБ вместо ~1,2 ГБ JPEG.
+  уличные изображения занимают 479 МБ (2 118 WebP) вместо ~1,2 ГБ JPEG.
 - **JSONL → Parquet:** `etl/06_openfoodfacts.py` строит `StructType` схемы
   и пишет `staged/off_meta`.
 
+Фактические объёмы до/после (замер по диску):
+
+| Что | До | После |
+|---|---|---|
+| Метаданные Commons | 18,9 ГБ gzip (151 024 555 строк) | 41 МБ Parquet+ZSTD (1 932 501 кандидат, 31 файл) |
+| Уличные изображения (curated) | ~1,2 ГБ JPEG | 479 МБ WebP q85 (2 118 фото) |
+| OFF-слой | 12,93 ГБ JSONL | 0,2 МБ `staged/off_meta` (2 820 записей, 112 файлов) |
+| **Итого curated** | — | **509 МБ, 3 538 файлов** |
+
 ### 3.2. Определение схемы
 
-Явная схема задана в двух местах: `off_schema()` (OFF) и `StructType`
-на стадии 05. В `config/settings.yaml` — все параметры ETL: страны,
-лимиты на бренд, размер изображения, порог OCR, `shuffle_partitions=64`.
+Явная схема задана в четырёх местах: `off_schema()` (PySpark `StructType`,
+OFF), `pa.schema` в `etl/01_parse_commons_dump.py` и
+`etl/02_filter_candidates.py`, Hive-партиционирование в
+`etl/05_build_parquet.py`, а также параметры ETL в `config/settings.yaml`
+(страны, лимиты на бренд, размер изображения, порог OCR,
+`shuffle_partitions=64`).
+
+Реальный `printSchema()` для `data/staged/off_meta` (PySpark 4.0.1):
+
+```
+root
+ |-- code: string (nullable = true)
+ |-- brands: string (nullable = true)
+ |-- brands_tags: array (nullable = true)
+ |    |-- element: string (containsNull = true)
+ |-- countries: string (nullable = true)
+ |-- countries_tags: array (nullable = true)
+ |    |-- element: string (containsNull = true)
+ |-- image_front_url: string (nullable = true)
+ |-- image_small_url: string (nullable = true)
+ |-- images: struct (nullable = true)
+ |    |-- selected: struct (nullable = true)
+ |    |    |-- front: map (nullable = true)
+ |    |    |    |-- key: string
+ |    |    |    |-- value: struct (valueContainsNull = true)
+ |    |    |    |    |-- rev: string (nullable = true)
+ |    |    |    |    |-- imgid: string (nullable = true)
+ |    |-- uploaded: map (nullable = true)
+ |    |    |-- key: string
+ |    |    |-- value: struct (valueContainsNull = true)
+ |    |    |    |-- uploader: string (nullable = true)
+ |-- license: string (nullable = false)
+ |-- commercial_ok: boolean (nullable = false)
+ |-- domain: string (nullable = false)
+```
+
+Схема `data/staged/dump_parsed` (Parquet, schema-on-write на стадии 01):
+
+```
+root
+ |-- img_name: string (nullable = true)
+ |-- img_size: long (nullable = true)
+ |-- img_width: integer (nullable = true)
+ |-- img_height: integer (nullable = true)
+```
+
+Схема curated: `file, brand, license, commercial_ok, author, source_url,
+width, height, status, industry, phash_cluster, split, code`.
 
 ### 3.3. Сжатие
 
 | Объект | До | После | Метод |
 |---|---|---|---|
-| Метаданные Commons | 18,9 ГБ (gzip) | 2,3 ГБ | Parquet + ZSTD |
-| Изображения | ~1,2 ГБ (JPEG) | 485 МБ | WebP q=85 |
-| OFF (источник) | 12,93 ГБ | 2,8 МБ (2820 фото) | отбор + WebP |
+| Метаданные Commons | 18,9 ГБ (gzip, 151 млн строк) | 41 МБ (1,93 млн кандидатов) | префильтр + Parquet + ZSTD |
+| Изображения | ~1,2 ГБ (JPEG) | 479 МБ (2 118 WebP) | WebP q=85 |
+| OFF (источник) | 12,93 ГБ | 0,2 МБ (2 820 записей staged) | отбор + Parquet+ZSTD |
+
+![Рис. 3. Распределение разрешений изображений после ETL](figures/image_sizes.png)
 
 ### 3.4. Партиционирование
 
 - `first_letter` (27 партиций): позволяет писать потоково, не держа 151 млн
   строк в RAM.
-- `industry/brand` в curated: 124 партиции по брендам, ZSTD.
+- `industry/brand` в curated: 17 отраслей / 124 партиции по брендам, ZSTD
+  (124 файла `metadata.parquet/industry=*/brand=*/*.parquet`).
 - **Small files:** батчи по 500 000 строк; при 151 млн строк без батчинга
   вышло бы ~300 мелких файлов на букву.
 
@@ -224,8 +291,10 @@ Open Food Facts дамп, RapidOCR, GitHub (код), Яндекс Диск (ар
 
 Диаграмма — `dag/pipeline_dag.md`. Стадии 01–06 независимы по данным, 02
 зависит от 01, 04 от 03, 05 от 04 и 06. Managed Airflow не разворачивался
-(требует облачного аккаунта); порядок стадий обеспечен shell-оркестратором
-`night_pipeline.sh` с логированием и перезапуском при обрыве загрузки.
+(требует облачного аккаунта); порядок стадий 01→02 обеспечивает фоновый
+раннер `tools/brands/run_street_pipeline.py` (дожидается окончания загрузки
+дампа, запускает стадии и пишет логи в `data/etl01_parse_full.log`,
+`data/etl02_filter.log`).
 
 ---
 
@@ -241,7 +310,7 @@ Open Food Facts дамп, RapidOCR, GitHub (код), Яндекс Диск (ар
   `DataLoader`.
 - **Автоматизация:** две стадии (pretrain/finetune), логирование каждой
   эпохи в файл, `tools/brands/build_histories.py` собирает кривые,
-  `tools/eval_checkpoint.py` пересчитывает метрики без обучения.
+  `tools/cloud/reeval.py` пересчитывает метрики без обучения.
 
 ### 4.2. Архитектура
 
@@ -292,6 +361,16 @@ Open Food Facts дамп, RapidOCR, GitHub (код), Яндекс Диск (ар
 Lancewood) и омонимы каталога. На 224px мелкие логотипы на уличных фото
 теряются — это ограничение разрешения, а не архитектуры.
 
+![Рис. 4. Сравнение экспериментов по top-1](figures/experiments_comparison.png)
+
+![Рис. 5. Кривые обучения: val top-1 по эпохам](figures/training_curves.png)
+
+![Рис. 6. Confusion matrix, 20 самых населённых брендов test](figures/confusion_matrix.png)
+
+![Рис. 7. Примеры верных предсказаний модели](figures/predictions_correct.png)
+
+![Рис. 8. Примеры ошибок модели](figures/predictions_wrong.png)
+
 ---
 
 ## 5. Правовые заметки
@@ -309,6 +388,10 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 - **Персональные данные:** на стадии 04 есть фильтр лиц (`tools/brands/faces.py`),
   фото с распознаваемыми лицами исключаются из curated.
 
+![Рис. 9. Состав лицензий curated-датасета](figures/license_pie.png)
+
+![Рис. 10. Лицензии по отраслям](figures/license_by_industry.png)
+
 ---
 
 ## 6. Ссылки, затраты, уборка
@@ -324,17 +407,24 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 
 ### 6.2. Затраты
 
-Оценка — `analysis/cost_estimate.md`. Фактически обучение шло на VPS (CPU),
-поэтому GPU-время не расходовалось.
+Оценка — `analysis/cost_estimate.md`, фактическая сводка —
+`analysis/cost_report.md`. Ресурсы в Yandex Cloud не создавались (нет
+аккаунта с платёжными данными), поэтому **фактические расходы в Yandex
+Cloud — 0 ₽**. Расчёт по официальным тарифам декабря 2026 для сценария с
+облаком:
 
-| Статья | Объём | Цена |
+| Статья | Объём | Расчётная цена |
 |---|---|---|
-| Object Storage | 0,65 ГБ × 1 мес | ~0 ₽ (первый ГБ бесплатно) |
-| DataSphere CPU | 2–3 ч | 40–60 ₽ |
-| DataSphere GPU | не использовался | 0 ₽ |
-| Data Processing (если запускать) | 4 ч | 460–620 ₽ |
-| **Итого без кластера** | | **~50–60 ₽** |
-| **Итого с кластером** | | **~500–700 ₽** |
+| Object Storage | 660 МБ × 1 мес (в пределах 1 ГБ) | 0 ₽ |
+| DataSphere CPU (c1.4), 6–10 ч | 112–190 ₽ | 112–190 ₽ |
+| Data Processing (1 master + 2 worker), 4 ч | опционально | 460–620 ₽ |
+| GPU T4, 3 ч | не требуется | 505 ₽ |
+| **Факт (ресурсы не создавались)** | | **0 ₽** |
+| **Расчёт: минимум без кластера** | | **≈ 110–190 ₽** |
+| **Расчёт: с кластером** | | **≈ 570–810 ₽** |
+
+Обучение шло на VPS Beget (CPU), поэтому GPU-время в облаке не
+расходовалось.
 
 ### 6.3. Что не выполнено
 
@@ -342,7 +432,7 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 
 1. **Кластер Data Processing не запускался** — нет аккаунта с платёжными
    данными. Spark работал в `local[*]` на 4 ядрах; прогон 151 млн строк
-   занял 24,5 мин.
+   занял 64,2 мин (39 183 строк/с).
 2. **Бакет Object Storage не создан** по той же причине. Зоны существуют
    локально и на VPS; код переключается флагом `BM_STORAGE=s3`.
 3. **Детекция YOLOv8s и синтетика** — вне объёма: 30 тыс. композитов
@@ -355,8 +445,12 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 ```bash
 pip install -r requirements.txt
 # 1. скачать дампы (18,9 ГБ + 12,93 ГБ) в data/raw/
-python etl/01_parse_commons_dump.py --all-rows
+python etl/01_parse_commons_dump.py
+python etl/02_filter_candidates.py
+python etl/03_download_candidates.py
+python etl/04_ocr_gate.py
 python etl/06_openfoodfacts.py --any-country --workers 8
+python etl/05_build_parquet.py
 # 2. собрать сплиты и обучить
 python tools/brands/build_splits_v2.py
 python training/train_cls.py --stage pretrain --epochs 5

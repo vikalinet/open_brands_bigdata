@@ -1,7 +1,8 @@
 # HANDOVER: OFF-слой (Open Food Facts) — шаги, скрипты, известные проблемы
 
 > Для продолжения работы в новой сессии. Все пути — от корня
-> `D:\projects\Logo\brand-monitoring`. Замеры в файле — 12.2026.
+> `D:\luita\Projects\brand-monitoring` (актуальный статус — `README.md`,
+> `reports/report.md`; этот файл — история работ по OFF-слою). Замеры в файле — 12.2026.
 
 ## 1. Текущее состояние проекта
 

@@ -1,0 +1,65 @@
+{
+ "generated": "2026-12-13",
+ "dataset": {
+  "photos": 3415,
+  "classes": 124,
+  "street": 2122,
+  "off_shared": 1293,
+  "off_pretrain_pool": 2820
+ },
+ "bigdata": {
+  "commons_rows": 151024555,
+  "commons_seconds": 3854,
+  "off_rows": 4950000,
+  "off_selected": 2820
+ },
+ "experiments": [
+  {
+   "name": "clip_zero_shot",
+   "classes": 85,
+   "test_n": 512,
+   "top1": 0.4707,
+   "top5": 0.6406
+  },
+  {
+   "name": "snapshot_64class_reproduced",
+   "classes": 64,
+   "test_n": 300,
+   "top1": 0.5433,
+   "top5": 0.7233,
+   "macro_f1": 0.3436
+  },
+  {
+   "name": "street_only_all",
+   "classes": 113,
+   "test_n": 317,
+   "top1": 0.508,
+   "top5": 0.6656,
+   "macro_f1": 0.3059
+  },
+  {
+   "name": "street_plus_off",
+   "classes": 119,
+   "test_n": 516,
+   "top1": 0.5156,
+   "top5": 0.668,
+   "macro_f1": 0.4041
+  },
+  {
+   "name": "street_plus_off_clean30",
+   "classes": 38,
+   "test_n": 149,
+   "top1": 0.5973,
+   "top5": 0.7651
+  }
+ ],
+ "external_reference": {
+  "name": "original_64class_run",
+  "classes": 64,
+  "test_n": 300,
+  "top1": 0.5967,
+  "top5": 0.7067,
+  "clean30_top1": 0.698,
+  "reproduced": false
+ }
+}

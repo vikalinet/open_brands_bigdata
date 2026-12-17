@@ -10,16 +10,17 @@
 import os
 import re
 import sys
+from pathlib import Path
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.oxml.shared import OxmlElement
-from docx.shared import Pt, RGBColor
+from docx.shared import Inches, Pt, RGBColor
 
-DEFAULT_IN = r"D:\projects\Logo\STATUS.md"
-DEFAULT_OUT = r"D:\projects\Logo\STATUS.docx"
+DEFAULT_IN = r"reports\report.md"
+DEFAULT_OUT = r"reports\report.docx"
 
 MONO_FONT = "Consolas"
 BODY_FONT = "Calibri"
@@ -95,9 +96,29 @@ def add_code_block(doc, lines):
     doc.add_paragraph()
 
 
+def add_image(doc, alt, rel_path, base_dir):
+    """Вставляет картинку по центру (ширина 6,2") и подпись из alt."""
+    img_path = (base_dir / rel_path).resolve() if not os.path.isabs(rel_path) else rel_path
+    if not os.path.exists(img_path):
+        para = doc.add_paragraph()
+        add_runs(para, f"[нет файла: {rel_path}]")
+        return
+    para = doc.add_paragraph()
+    para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    para.add_run().add_picture(str(img_path), width=Inches(6.2))
+    if alt:
+        cap = doc.add_paragraph()
+        cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        run = cap.add_run(alt)
+        run.italic = True
+        run.font.size = Pt(9)
+        run.font.color.rgb = RGBColor(0x55, 0x55, 0x55)
+
+
 def convert(src, dst):
     with open(src, encoding="utf-8") as f:
         raw = f.read().splitlines()
+    base_dir = Path(src).resolve().parent
 
     doc = Document()
     doc.styles["Normal"].font.name = BODY_FONT
@@ -107,6 +128,23 @@ def convert(src, dst):
     while i < len(raw):
         line = raw[i]
         stripped = line.strip()
+
+        m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
+        if m:
+            add_image(doc, m.group(1), m.group(2), base_dir)
+            i += 1
+            continue
+
+        if stripped.startswith(">"):
+            text = re.sub(r"^>\s?", "", stripped)
+            if text:
+                para = doc.add_paragraph()
+                para.paragraph_format.left_indent = Pt(12)
+                run = para.add_run(text)
+                run.italic = True
+                run.font.color.rgb = RGBColor(0x44, 0x44, 0x44)
+            i += 1
+            continue
 
         if stripped.startswith("```"):
             block = []

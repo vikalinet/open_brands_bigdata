@@ -1,9 +1,12 @@
-# данные и тяжёлые артефакты (в S3/локальных зонах, не в git)
-data/
+# данные и тяжёлые артефакты (в S3/локальных зонах, не в git);
+# метрики (data/metrics) и основные графики (reports/figures) — в git
+data/*
+!data/metrics/
 raw/
 artifacts/
 models/
-reports/figures/*.png
+reports/figures/brands_sheet_*.png
+reports/figures/contact_sheet_brands.png
 
 # архивы и веса
 *.zip

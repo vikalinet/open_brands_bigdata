@@ -1,0 +1,52 @@
+{
+ "checkpoint": "models/cls/checkpoint_finetune.pt",
+ "n_classes_total": 64,
+ "n_classes_clean": 30,
+ "n_test_total": 300,
+ "n_test_clean": 149,
+ "all64": {
+  "top1": 0.5967,
+  "top5": 0.7067
+ },
+ "clean_photos_full": {
+  "top1": 0.6711,
+  "top5": 0.7919
+ },
+ "clean_photos_restricted": {
+  "top1": 0.698,
+  "top5": 0.8322,
+  "chance_top1": 0.0333
+ },
+ "clean_brands": [
+  "Absa",
+  "Amarula",
+  "BRAKINA",
+  "Bimo",
+  "Birell",
+  "Chipsy",
+  "Ecobank",
+  "Edgars",
+  "EgyptAir",
+  "MTN",
+  "Makro",
+  "Manica",
+  "Marjane",
+  "Melcom",
+  "Momentum",
+  "NCBA",
+  "NNPC",
+  "Royco",
+  "RwandAir",
+  "SABC",
+  "Sakara",
+  "Shoprite",
+  "Sonangol",
+  "Spar",
+  "Tunisair",
+  "Tusker",
+  "UBA",
+  "Vodacom",
+  "Wimpy",
+  "Woolworths"
+ ]
+}
