@@ -1,8 +1,4 @@
-"""Извлекает кривые обучения из логов train_cls.py в один JSON.
-
-train_cls печатает по строке на эпоху в формате словаря Python; здесь они
-собираются в data/metrics/histories.json для графиков отчёта.
-"""
+"""Извлекает кривые обучения из логов train_cls.py в histories.json."""
 
 from __future__ import annotations
 

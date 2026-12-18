@@ -108,7 +108,11 @@ def main() -> None:
     p.font.color.rgb = DARK
     sub = s.shapes.add_textbox(Inches(0.9), Inches(4.3), W - Inches(1.8), Inches(1.2))
     sp = sub.text_frame.paragraphs[0]
-    sp.text = "Big Data · зачётный проект · Фамилия Имя · декабрь 2026"
+    sp.text = (
+        "Автоматизация машинного обучения\n"
+        "Итоговый проект по автоматизации ML-пайплайна на больших данных · "
+        "Калинина Виктория"
+    )
     sp.font.size = Pt(18)
     sp.font.color.rgb = GREY
 
@@ -154,7 +158,7 @@ def main() -> None:
     add_image(s, "candidates_per_brand.png", 6.6, 2.0, 6.0)
 
     # 4 — processing criteria
-    s = add_slide(prs, "Обработка данных: шесть пунктов критерия")
+    s = add_slide(prs, "Обработка данных")
     add_table(
         s,
         ["Пункт", "Как реализовано"],

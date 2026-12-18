@@ -1,12 +1,7 @@
-"""Стадия 04: OCR-гейт + pHash-кластеры + сплиты.
+"""Стадия 04: OCR-гейт, pHash-кластеры и сплиты.
 
 Вход:  raw/candidates/ + staged/candidates_meta_enriched.parquet
 Выход: curated/images/<industry>/<brand>/ + curated/splits.parquet
-
-Закрывает блокеры из STATUS:
-  - №2 утечка сплитов: train/val/test режутся по pHash-кластерам
-    («один объект — разные ракурсы» попадают в один сплит);
-  - №3 мелкий текст: bbox текста бренда должен быть >= min_text_height_px.
 """
 
 from __future__ import annotations
@@ -43,9 +38,8 @@ def brand_seen_on_image(ocr_result, brand_patterns: list[str], min_h: int) -> bo
     каталога). Сравнение подстрокой здесь неверно: aliases_regex вида
     "(FNB|First National Bank)" как подстрока не встречается никогда.
 
-    RapidOCR возвращает список элементов [box, text, score] (проверено на
-    rapidocr_onnxruntime: box — 4 точки [[x,y],...]); порядок именно такой,
-    а не (text, box).
+    RapidOCR возвращает список элементов [box, text, score],
+    где box — 4 точки [[x, y], ...].
     """
     for item in ocr_result:
         box, text = item[0], item[1]
@@ -84,7 +78,6 @@ def phash_cluster(images: pd.DataFrame, threshold: int) -> pd.Series:
 
     Прототип: попарное сравнение ок; для 10⁴+ фото — LSH/сортировка по хешу.
     """
-    # обрезанное/битое изображение не должно ронять весь прогон
     hashes = {}
     for row in images.itertuples():
         try:
@@ -128,14 +121,8 @@ def _worker_init(patterns: dict[str, list[str]], min_h: int, max_side: int) -> N
     RapidOCR держит onnxruntime-сессию и не потокобезопасен, поэтому
     параллелим процессами: каждый воркер создаёт свой экземпляр один раз.
 
-    `intra_op_num_threads=1` критично: по умолчанию onnxruntime поднимает
-    пул потоков на все ядра, и 4 процесса дерутся за 6 физических ядер.
-    Один поток на процесс + 6 процессов дают почти линейное ускорение.
-
-    Замер на этой машине (12 логических / 6 физических ядер):
-      native 1280px, intra_op=-1: 4.77 с/файл
-      960px,        intra_op=1:   2.30 с/файл   (тот же текст распознан)
-      640px,        intra_op=1:   1.73 с/файл   (теряет мелкий текст)
+    `intra_op_num_threads=1` ограничивает воркер одним потоком, чтобы
+    процессы не конкурировали за ядра.
     """
     global _OCR, _PATTERNS, _MIN_H, _MAX_SIDE
     from rapidocr_onnxruntime import RapidOCR
@@ -149,9 +136,8 @@ def _worker_init(patterns: dict[str, list[str]], min_h: int, max_side: int) -> N
 def _ocr_image(file: str):
     """OCR с предварительным уменьшением до _MAX_SIDE по длинной стороне.
 
-    Изображения с Commons — 1280px и крупнее, при этом исходный текст
-    вывесок остаётся читаемым и в 960px. Уменьшение даёт ×2 по скорости
-    без потери совпадений (проверено на выборке).
+    Уменьшение длинной стороны до _MAX_SIDE ускоряет OCR, сохраняя
+    читаемость текста вывесок.
     """
     im = Image.open(file).convert("RGB")
     im.thumbnail((_MAX_SIDE, _MAX_SIDE), Image.LANCZOS)
@@ -253,7 +239,6 @@ def main() -> None:
     if not kept:
         print("OCR-гейт: ни одно фото не прошло — проверьте ENRICHED и порог OCR")
         return
-    # причины отсева — полезная метрика для отчёта
     from collections import Counter
 
     reasons = Counter(r["reason"] for r in done.values() if not r["ocr_ok"])
@@ -277,7 +262,7 @@ def main() -> None:
     clusters_by_file = phash_cluster(kept, settings["phash"]["hamming_threshold"])
     kept["phash_cluster"] = kept["file"].map(clusters_by_file)
 
-    # сплиты по кластерам, не по файлам!
+    # сплиты по pHash-кластерам
     clusters = kept["phash_cluster"].drop_duplicates().sample(frac=1.0, random_state=42)
     n = len(clusters)
     n_tr = int(n * settings["splits"]["train"])

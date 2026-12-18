@@ -25,7 +25,7 @@
 
 Запуск:
     python tools/brands/build_off_catalog.py            # записать CSV
-    python tools/brands/build_off_catalog.py --dry-run  # только отчёт
+    python tools/brands/build_off_catalog.py --dry-run  # показать результат
 """
 
 from __future__ import annotations
@@ -805,7 +805,6 @@ def build(dry_run: bool = False) -> int:
                     source="example",
                 )
 
-    # отчёт
     by_country: dict[str, int] = {}
     by_industry: dict[str, int] = {}
     for row in rows:
@@ -856,7 +855,7 @@ def build(dry_run: bool = False) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--dry-run", action="store_true", help="только отчёт, без записи CSV"
+        "--dry-run", action="store_true", help="показать результат, без записи CSV"
     )
     args = parser.parse_args()
     build(dry_run=args.dry_run)

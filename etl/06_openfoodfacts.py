@@ -1,22 +1,13 @@
 """Стадия 06: Open Food Facts — продуктовый домен (Spark + скачивание).
 
-Вход:  OFF JSONL-дамп (openfoodfacts-products.jsonl.gz, ~13 ГБ, ~5 млн записей)
+Вход:  OFF JSONL-дамп (openfoodfacts-products.jsonl.gz)
 Выход: staged/off_meta/ (Parquet, партиции по brand) + raw/openfoodfacts/<brand>/
 
-Что выяснено на реальном дампе (проверено 12.2026, etl/00_probe_off_dump.py):
-  * поля image_front_url / image_small_url в JSONL-дампе НЕТ — они появляются
-    только в API; в дампе фото лежат в images.selected.<view>.<lang>;
-  * therefore URL front-фото СТРОИТСЯ вручную:
-        https://images.openfoodfacts.org/images/products/<path>/front_<lang>.<rev>.<size>.jpg
-    где <path> — код продукта, дополненный нулями до 13 знаков и разбитый
-    на блоки 3/3/3/остаток (проверено HEAD-запросами: HTTP 200);
-  * countries — строка "France, Germany, South Africa" → фильтр через rlike;
-  * brands — строка, brands_tags — массив → фильтр по склейке обоих;
-  * per-photo лицензии в дампе нет → консервативно commercial_ok=False,
-    автор (uploaded.<id>.uploader) сохраняется для атрибуции.
-
-Фиксы HANDOVER §4 закрыты; схема объявлена явно (пункт критерия «определение
-схемы») — это ещё и ускоряет чтение 13-гигабайтного JSONL.
+Особенности дампа:
+  * image_front_url в JSONL нет — URL строится из images.selected.front.<lang>
+    по коду продукта (13 цифр: 3/3/3/остаток);
+  * countries — строка, brands — строка, brands_tags — массив;
+  * per-photo лицензии нет: commercial_ok=False, автор сохраняется.
 """
 
 from __future__ import annotations
@@ -45,9 +36,6 @@ from etl.common import load_brands_catalog, load_settings, zone  # noqa: E402
 from etl.spark_session import get_spark  # noqa: E402
 
 IMG_BASE = "https://images.openfoodfacts.org/images/products/"
-
-
-# ── Схема (пункт критерия «определение схемы») ───────────────────────────────
 
 
 def off_schema() -> StructType:
@@ -143,7 +131,7 @@ def front_url_expr(img_size: int = 400):
 
 
 def _build_country_pattern(countries: list[str]) -> str:
-    """Регекс для countries-строки (HANDOVER §4, п.1)."""
+    """Регекс для поля countries."""
     return "|".join(re.escape(c) for c in countries)
 
 
@@ -166,11 +154,10 @@ def _s(value) -> str:
 
 
 def _build_brand_patterns(catalog) -> str:
-    """Регекс-предфильтр «бренд или алиас» (HANDOVER §4, п.4), case-insensitive.
+    """Регекс-предфильтр «бренд или алиас» (case-insensitive).
 
-    ВНИМАНИЕ: aliases_regex в каталоге — УЖЕ готовый регекс (например
-    «(FNB|First National Bank)»), поэтому его НЕЛЬЗЯ резать по «|» —
-    скобки ломаются. Берём строку целиком как (?:…)-альтернативу.
+    aliases_regex в каталоге — готовый регекс: его нельзя резать по «|»,
+    строка берётся целиком как (?:…)-альтернатива.
     """
     parts: list[str] = []
     for b in _catalog_rows(catalog):
@@ -189,7 +176,7 @@ def _build_brand_patterns(catalog) -> str:
             "проверьте config/brands_catalog.csv"
         )
     raw = "(?i)" + "|".join(parts)
-    try:  # битый алиас-регекс иначе уронит весь прогон на анализе
+    try:
         re.compile(raw)
     except re.error as exc:
         raise ValueError(f"битый aliases_regex в каталоге брендов: {exc}") from exc
@@ -367,7 +354,6 @@ def main() -> None:
     df = spark.read.schema(off_schema()).json(args.dump)
     stage_count(df, "строк в дампе")
 
-    # 1. страны — строка, фильтр через rlike (HANDOVER §4, п.1)
     if not args.any_country:
         country_re = _build_country_pattern(off["countries"])
         df = df.where(F.col("countries").rlike(country_re))
@@ -389,8 +375,6 @@ def main() -> None:
     df = df.where(F.col("image_url").isNotNull() & F.col("code").isNotNull())
     stage_count(df, "есть front-фото")
 
-    # каноническое имя бренда (п.3 HANDOVER): правила каталога вместо сырого
-    # тега OFF. В теге есть префикс 'xx:' (невалидное имя папки в Windows),
     # и «WOOLWORTHS FOOD» обязано попасть в тот же класс, что «Woolworths».
     df = df.withColumn("brand", brand_expr(_brand_rules(catalog_df.to_dict("records"))))
     df = df.where(F.col("brand").isNotNull())
@@ -412,7 +396,6 @@ def main() -> None:
         "photo_uploader",
     ]
 
-    # 6. балансировка: не более max_per_brand на бренд (п.6 HANDOVER)
     w = Window.partitionBy("brand").orderBy(F.rand(seed=42))
     df = (
         df.withColumn("rn", F.row_number().over(w))
@@ -447,7 +430,6 @@ def main() -> None:
         spark.stop()
         return
 
-    # 3. скачивание: маппинг code → файл (не positional, как было в заглушке).
     #    collect() вместо toPandas(): toPandas() поднимает Python-worker,
     #    который на Windows блокируется брандмауэром без admin-правила.
     #    Здесь это ещё и экономнее — на driver едут только 3 узкие колонки.

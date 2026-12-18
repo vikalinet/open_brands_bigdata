@@ -1,15 +1,10 @@
-"""Стадия 05: консолидация метаданных в единый curated-Parquet.
+"""Стадия 05: консолидация метаданных в curated Parquet.
 
-Вход:  curated/splits.parquet (стадия 04)
+Вход:  curated/splits.parquet
 Выход: curated/metadata.parquet (партиции industry/brand, ZSTD) +
        metrics/dataset_stats.csv
 
-Закрывает пункты критерия: сжатие, партиционирование, кеш, смена формата.
-
-Два пути записи:
-  - Spark, если pyspark и JDK доступны (демонстрация Big Data-стека);
-  - pandas + pyarrow, если Spark недоступен (VPS без JVM, мало памяти).
-Оба дают одинаковое партиционирование industry/brand и ZSTD.
+Использует Spark при наличии pyspark и JDK, иначе pandas + pyarrow.
 """
 
 from __future__ import annotations
@@ -43,7 +38,6 @@ def _write_with_spark(settings) -> None:
         )
         .orderBy(F.desc("n"))
     )
-    # toPandas() падает на этой машине (Python worker не подключается),
     # поэтому собираем агрегат через collect() и пишем через pandas явно.
     import pandas as pd
 

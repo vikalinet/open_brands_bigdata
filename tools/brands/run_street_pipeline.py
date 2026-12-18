@@ -1,11 +1,7 @@
-"""Фоновый пайплайн уличного слоя: ждёт дамп Commons, затем 01 -> 02.
+"""Фоновый запуск стадий 01 -> 02 после загрузки дампа Commons.
 
-Зачем нужен
------------
-Дамп commonswiki-latest-image.sql.gz весит ~18.9 ГБ и качается ~1.5 часа.
-Запускать разбор «на живом» файле бессмысленно: gzip-ридер упирается в текущий
-конец файла и останавливается, а потом всё равно приходится перезапускать.
-Скрипт ждёт полного дампа и сам гоняет стадии, чтобы не сидеть у терминала.
+Ждёт, пока файл дампа достигнет полного размера, затем запускает
+парсинг и фильтрацию кандидатов.
 
 Запуск (в фоне):
     nohup python tools/brands/run_street_pipeline.py > data/street_pipeline.log 2>&1 &
@@ -22,19 +18,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DUMP = ROOT / "data" / "raw" / "commons_dump" / "commonswiki-latest-image.sql.gz"
-EXPECTED = 18_921_390_341  # Content-Length с dumps.wikimedia.org (12.2026)
+EXPECTED = 18_921_390_341
 PARSE_OUT = ROOT / "data" / "staged" / "dump_parsed"
 CAND_OUT = ROOT / "data" / "staged" / "candidates_meta"
 
 
 def wait_for_dump(timeout_min: int = 300) -> bool:
-    """Ждём, пока дамп дорастёт до полного размера.
-
-    Раньше проверялась «стабильность» размера, но параллельная докачка
-    пишет в отдельные part_* и склеивает их в конце: основной файл в это
-    время не растёт, и проверка стабильности ошибочно решала, что дамп
-    готов. Поэтому ждём именно EXPECTED байт.
-    """
+    """Ждём, пока дамп достигнет полного размера (EXPECTED байт)."""
     deadline = time.time() + timeout_min * 60
     while time.time() < deadline:
         if DUMP.exists():

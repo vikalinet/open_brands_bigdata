@@ -1,16 +1,7 @@
 """Восстановление скачанных packshots Open Food Facts по image_url.
 
-Зачем
------
-Каталог `data/raw/openfoodfacts/` с фото был удалён при освобождении места
-на диске под дамп Commons. Метаданные (`data/staged/off_meta`) целы: в них
-есть `code`, `brand` и `image_url`, поэтому фото можно перекачать.
-
-Используется та же функция `_download_one` из `etl/06_openfoodfacts.py`,
-поэтому имена файлов и структура папок совпадают с исходными.
-
-Запуск:
-    python tools/brands/restore_off_photos.py
+Использует `_download_one` из `etl/06_openfoodfacts.py` и метаданные
+`data/staged/off_meta` (code, brand, image_url).
 """
 
 from __future__ import annotations

@@ -1,7 +1,6 @@
 """Фабрика Spark-сессии: local mode (DataSphere/ноутбук) или Dataproc.
 
-Пункт критерия «обработка данных»: конфигурация Parquet+ZSTD и партиций
-задаётся централизованно здесь.
+Здесь задаются Parquet+ZSTD, shuffle-партиции и настройки S3A.
 """
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ def get_spark(settings: dict, app_name: str = "brand-monitoring") -> SparkSessio
     # В Linux (DataSphere / Data Processing) это не нужно.
     # Авто-подхват: если в репозитории лежит tools/hadoop/bin/winutils.exe
     # (скачан winutils для hadoop 3.3.x, совместим с 3.4.1 из pyspark 4.x),
-    # выставляем HADOOP_HOME и PATH сами — иначе каждый прогон требует ручной
     # экспорта переменных.
     if os.name == "nt" and not os.environ.get("HADOOP_HOME"):
         local_hadoop = Path(__file__).resolve().parents[1] / "tools" / "hadoop"

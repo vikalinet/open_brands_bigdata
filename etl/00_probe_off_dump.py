@@ -1,17 +1,9 @@
-"""Стадия 00: инспекция OFF-дампа + смоук-тест фильтров из 06 (без Spark).
+"""Стадия 00: инспекция OFF-дампа и проверка фильтров стадии 06 без Spark.
 
-Зачем:
-  1. HANDOVER §3 шаг 2 — посмотреть фактические поля ДО прогона Spark;
-  2. HANDOVER §3 шаг 4 — замерить фактическую долю «страна + бренд + фото»
-     вместо прогноза «5–15 тыс.»;
-  3. проверить регекс-фильтры и построение URL из 06_openfoodfacts.py на
-     реальном дампе, когда JDK/Spark ещё не подняты.
+Проверяет поля JSONL-дампа, долю записей «страна + бренд + фото» и строит
+URL front-фото по тем же правилам, что `etl/06_openfoodfacts.py`.
 
-Важно: в JSONL-дампе НЕТ поля image_front_url (оно есть только в API).
-Фронт-фото берётся из images.selected.front.<lang> и URL строится по тому же
-правилу, что в 06_openfoodfacts.py (front_url_expr).
-
-Прогон (можно на недокачанном дампе — хвост просто пропускается):
+Запуск (можно на недокачанном дампе):
     python etl/00_probe_off_dump.py --max-lines 2000000
 """
 
@@ -35,11 +27,7 @@ DUMP = ROOT / "data" / "raw" / "openfoodfacts" / "products.jsonl.gz"
 
 
 def open_dump(path: Path):
-    """Открыть дамп по сигнатуре: gzip (.gz) или plain JSONL.
-
-    Раньше всегда открывался gzip.open, из-за чего на распакованном срезе
-    (products_africa.jsonl) читалось 0 строк без внятной ошибки.
-    """
+    """Открыть дамп по сигнатуре: gzip (.gz) или plain JSONL."""
     with path.open("rb") as raw:
         magic = raw.read(2)
     if magic == b"\x1f\x8b":
@@ -117,7 +105,6 @@ def main() -> None:
     off = settings["openfoodfacts"]
     img_size = int(off.get("image_size", 400))
 
-    # фильтры — те же функции, что в проде; без JDK собираем локально
     rules = None
     try:
         mod = load_off_module()
@@ -126,7 +113,7 @@ def main() -> None:
         rules = mod._brand_rules(catalog_df.to_dict("records"))
         strip_prefix = mod._strip_tag_prefix
         print(f"фильтры импортированы из 06_openfoodfacts.py (правил: {len(rules)})")
-    except Exception as exc:  # нет pyspark — повторяем правило локально
+    except Exception as exc:
         print(f"06 не импортирован ({type(exc).__name__}: {exc}) — локальный fallback")
         country_re = re.compile("|".join(re.escape(c) for c in off["countries"]))
         pats = []
@@ -223,7 +210,7 @@ def main() -> None:
     def pct(n):
         return f"{n:,} ({100.0 * n / max(total, 1):.2f}%)".replace(",", " ")
 
-    print("\n── Шаг 4: доли (прогноз был 5–15 тыс. packshots) ──")
+    print("\n── Шаг 4: доли ──")
     print(
         f"прочитано строк            : {total:,}".replace(",", " ")
         + (f"  (недокачанный хвост пропущен: {skipped_tail})" if skipped_tail else "")

@@ -38,7 +38,7 @@ def zone(settings: dict, key: str) -> str:
 
 
 def s3_client(settings: dict):
-    import boto3  # лениво: не обязателен для локального прогона стадий
+    import boto3
 
     return boto3.client(
         "s3",
@@ -53,12 +53,9 @@ def s3_client(settings: dict):
 
 
 def normalize_license(raw: str | None) -> str:
-    """Приведение строки лицензии (extmetadata / OFF) к каноническому виду.
+    """Приведение строки лицензии к каноническому виду.
 
-    Commons отдаёт лицензии С версией: «CC BY 4.0», «CC BY-SA 4.0», «CC0 1.0».
-    Без отбрасывания версии «ccby4.0» не совпадает с «ccby» из конфига, и
-    разрешённая CC BY ошибочно отсекалась (проверено на strict-режиме).
-    Поэтому версия отбрасывается, а редкие формы маппятся явно.
+    Отбрасывает версию («CC BY 4.0» -> «ccby»), маппит редкие формы.
     """
     if not raw:
         return "unknown"
@@ -81,7 +78,6 @@ def normalize_license(raw: str | None) -> str:
         return aliases[s]
     # отбрасываем версию только когда она явно отделена от букв
     # (ccby4.0 -> ccby, ccby-sa4.0 -> ccby-sa), но НЕ трогаем cc0/pd:
-    # для "cc0" группа-префикс короче 4 символов, поэтому версия не срезается.
     m = re.match(r"^(.*[a-z\-])(\d+(?:\.\d+)*)$", s)
     if m and len(m.group(1)) >= 4:
         s = m.group(1)

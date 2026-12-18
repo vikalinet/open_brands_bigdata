@@ -885,11 +885,7 @@ GLOBAL_DENY = (
 
 
 def dataset_dir(root=None):
-    """Каталог с датасетом: сначала OCR-версия, затем обычная.
-
-    Используется как дефолт в легаси-инструментах (notes/legacy_tools),
-    чтобы скрипты работали и в проекте, и в распакованном архиве.
-    """
+    """Каталог с датасетом: сначала OCR-версия, затем обычная."""
     root = root or os.path.dirname(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     )

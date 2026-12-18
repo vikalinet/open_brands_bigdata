@@ -28,9 +28,7 @@ from botocore.exceptions import ClientError
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Что грузим: (локальный путь, префикс в бакете). Порядок = приоритет.
 # raw/ не грузим: это 15+ ГБ сырья, для проверки работы оно не нужно,
-# а в отчёте указано, что сырьё воспроизводимо стадиями 01-03.
 PLAN: list[tuple[str, str]] = [
     ("data/curated", "curated"),
     ("data/staged", "staged"),
@@ -40,9 +38,8 @@ PLAN: list[tuple[str, str]] = [
 ]
 
 # Лишнее в бакете: устаревшие манифесты/кэши и старая 64-классовая модель.
-# Остаётся в локальном архиве (dist/), но в облако не грузится.
 SKIP_FILES = {
-    "data/curated/splits_v2.parquet",  # абсолютные пути VPS
+    "data/curated/splits_v2.parquet",
     "data/staged/cand_test_meta.parquet",  # отладочный обрезок
     "data/staged/commons_imageinfo.json",  # сырой кэш Commons API (59 МБ)
 }

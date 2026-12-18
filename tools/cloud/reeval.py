@@ -102,8 +102,7 @@ def main() -> None:
     top1 = sum(int(a == b) for a, b in zip(y_true, y_pred)) / max(n, 1)
     top5_acc = sum(top5_hits) / max(n, 1)
 
-    # Полная матрица: объединение истинных и предсказанных классов.
-    # Именно здесь раньше терялись ошибки в классы, отсутствующие в y_true.
+    # Полная матрица по объединению истинных и предсказанных классов.
     present = sorted(set(y_true) | set(y_pred))
     pos = {c: i for i, c in enumerate(present)}
     cm = [[0] * len(present) for _ in present]

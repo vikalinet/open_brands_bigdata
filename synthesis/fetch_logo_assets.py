@@ -65,9 +65,8 @@ LIMIT {limit}
 def build_query(
     region_qid: str | None, country_qids: list[str] | None, limit: int
 ) -> str:
-    """Важно: Blazegraph (движок Wikidata) не поддерживает property path
-    в FILTER — проверено: FILTER(?item/wdt:P495/wdt:P30 = ...) всегда даёт 0.
-    Поэтому регионы/страны задаются обычными тройными паттернами."""
+    """SPARQL-запрос P154. Blazegraph не поддерживает property path в FILTER,
+    поэтому регионы и страны задаются обычными тройными паттернами."""
     if region_qid:
         filters = f"?item wdt:P495 ?country .\n" f"  ?country wdt:P30 wd:{region_qid} ."
         if country_qids:
@@ -103,11 +102,7 @@ def filename_from_uri(uri: str) -> str:
 def commons_imageinfo(
     session: requests.Session, title: str, thumb_width: int
 ) -> dict | None:
-    """imageinfo + extmetadata + thumburl (SVG конвертируется в PNG).
-
-    TODO: объединить с аналогичной функцией etl/03_download_candidates.py —
-    сейчас дублируется, чтобы скрипт оставался автономным.
-    """
+    """imageinfo + extmetadata + thumburl (SVG конвертируется в PNG)."""
     params = {
         "action": "query",
         "format": "json",
@@ -311,7 +306,7 @@ def main() -> None:
     out_root.mkdir(parents=True, exist_ok=True)
     try:
         df.to_parquet(out_root / "meta.parquet", index=False)
-    except Exception as e:  # pyarrow может отсутствовать локально
+    except Exception as e:
         print(f"pyarrow недоступен ({type(e).__name__}) — сохранён только CSV")
     df.to_csv(out_root / "meta.csv", index=False)
 

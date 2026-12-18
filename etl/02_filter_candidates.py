@@ -2,32 +2,10 @@
 
 Вход:  data/staged/dump_parsed/ + config/brands_catalog.csv
 Выход: data/staged/candidates_meta/ (Parquet, партиции по first_letter) +
-       data/metrics/candidates_per_brand.csv (первая визуализация отчёта)
+       data/metrics/candidates_per_brand.csv
 
-Почему не Spark с каскадом when()
---------------------------------
-На 1.93 млн строк и ~900 правил Spark не справляется:
-  - Janino не компилирует каскад такой длины
-    ("InternalCompilerException: Compiling processNext()");
-  - в interpreted mode (`spark.sql.codegen.wholeStage=false`) прогон
-    не укладывался в 10+ минут и не показывал прогресса.
-Pandas здесь уместен: 1.93 млн имён — это ~200 МБ, а канонизация через
-Aho-Corasick (pyahocorasick) выполняется за один проход по строке.
-
-Почему НЕ crossJoin
--------------------
-Наивный `dump.crossJoin(catalog)` на 151 млн строк × 459 брендов даёт
-~7·10¹⁰ промежуточных строк — гарантированный OOM.
-
-Алгоритм
---------
-1. Aho-Corasick по БУКВАЛЬНЫМ именам и алиасам: находит все совпадения
-   за O(len(name)), проверяет границы слов (иначе «chi» ловится в «chicken»).
-2. Из совпадений берётся самое длинное: «First National Bank» важнее «FNB».
-3. Сложные регекс-алиасы (со скобками/кванторами) проверяются отдельно
-   только для строк, где AC ничего не нашёл.
-4. deny_regex бренда отсекает ложные срабатывания («Albany» — город).
-5. Запись партициями по первой букве (против small files на чтении).
+Канонизация: Aho-Corasick по литеральным именам и алиасам, затем сложные
+регекс-алиасы и deny_regex; без crossJoin и UDF.
 """
 
 from __future__ import annotations

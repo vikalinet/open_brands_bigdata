@@ -1,7 +1,7 @@
 """Обучение классификатора брендов (timm + PyTorch), 2 стадии.
 
 Стадия pretrain  : Open Food Facts (product) + логотипы Wikidata P154 (logo),
-                   БЕЗ целевых брендов — чтобы прирост от transfer learning был виден.
+                   без целевых брендов.
 Стадия finetune  : curated африканские бренды, class weights для long-tail.
 
 Запуск (GPU-конфигурация DataSphere):
@@ -11,7 +11,6 @@
 Выход: models/cls/checkpoint.pt + classes.json + metrics/cls/<stage>.json
 
 Метрики считаются на val и test: top-1, top-5, macro-F1 и confusion matrix.
-Без них критерий «обучение» не закрыть — одного train loss недостаточно.
 """
 
 from __future__ import annotations
@@ -59,7 +58,6 @@ class BrandDataset(Dataset):
                 transforms.RandomHorizontalFlip(),
             ]
         else:
-            # val/test обязаны быть детерминированными. Раньше аугментации
             # применялись и здесь (только без flip), из-за чего метрики
             # занижались: модель оценивалась на случайных кропах и поворотах.
             aug = [
@@ -184,8 +182,6 @@ def evaluate(
 
     # macro-F1 без sklearn: считаем по классам вручную
     # Матрица строится по объединению истинных и предсказанных классов.
-    # Раньше брались только классы из y_true, и предсказание в класс,
-    # которого в подвыборке нет, молча терялось: сумма матрицы была 297
     # при n = 300, то есть 3 ошибки не попадали ни в одну клетку.
     labels = sorted(set(true.tolist()) | set(pred.tolist()))
     f1s = []
@@ -294,7 +290,6 @@ def main() -> None:
     sampler = WeightedRandomSampler(weights, len(train_df))
 
     # num_workers=0 на малом числе ядер: воркеры DataLoader дублируют
-    # процесс и на 4 ядрах VPS отнимают память у самой модели
     dl = DataLoader(
         ds,
         batch_size=settings["batch"],
@@ -316,7 +311,6 @@ def main() -> None:
     # выбрасываются, остальные веса грузятся строго.
     #
     # Имя головы зависит от архитектуры: timm зовёт её head.fc у ConvNeXt
-    # и classifier у EfficientNet/ResNet. Фильтр по обоим префиксам, иначе
     # смена архитектуры ломает загрузку.
     HEAD_PREFIXES = ("head.", "classifier.")
     if args.stage == "finetune":
@@ -399,8 +393,6 @@ def main() -> None:
         "stage": args.stage,
         "arch": settings["arch"],
         # img_size и batch попадают в метрики намеренно: без них нельзя
-        # воспроизвести замер, а чекпоинт, обученный на 224, при оценке
-        # на 160 даёт другую цифру (проверено: 0.587 против 0.573).
         "img_size": settings["img_size"],
         "batch": settings["batch"],
         "min_class_size": args.min_class_size,

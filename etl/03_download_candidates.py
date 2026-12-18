@@ -57,9 +57,7 @@ def _safe_name(name: str) -> str:
 def _curl(
     url: str, ua: str, extra: list[str] | None = None, timeout: int = 60
 ) -> tuple[int, bytes]:
-    """HTTP через curl: python-requests на этой машине получает
-    ConnectionReset (WinError 10054) от Commons после серии соединений,
-    а curl с ретраями отрабатывает стабильно."""
+    """HTTP-запрос через curl с ретраями."""
     cmd = [
         "curl",
         "-s",
@@ -153,7 +151,7 @@ def fetch_metadata(
 def _download(url: str, out: Path, ua: str) -> bool:
     """Скачать файл; True если на диске непустой файл."""
     if out.exists() and out.stat().st_size > 0:
-        return True  # уже скачано в прошлом прогоне
+        return True
     code, _ = _curl(url, ua, extra=["-o", str(out)], timeout=90)
     if code != 0 or not out.exists() or out.stat().st_size == 0:
         if out.exists():
@@ -216,7 +214,6 @@ def process_one(args) -> dict:
 
     author = re.sub(r"<[^>]+>", "", str(ext.get("Artist", {}).get("value", "")))[:200]
     # iiprop=extmetadata|url|user не отдаёт исходные width/height, поэтому
-    # раньше в манифест писались нули. Берём размеры миниатюры (iiurlwidth),
     # по которой и качается файл: это фактический размер скачанного фото.
     return {
         "file": str(out),
@@ -298,7 +295,6 @@ def main() -> None:
 
     if args.rate_file and args.target_per_brand:
         # Адаптивный добор. Проход OCR сильно различается по брендам:
-        # Woolworths ~48%, Glo ~0%. Фиксированный cap тратит одинаково на
         # всех, поэтому для сильных брендов файлов не хватает, а для слабых
         # скачивается мусор. Здесь cap_i = target / rate_i.
         import json as _json
@@ -348,7 +344,6 @@ def main() -> None:
             need = max(0, cap_i - already)
             if need:
                 # из первых cap_i отбрасываем уже скачанные, чтобы в списке
-                # не было пустых задач (скачивание их всё равно пропустит)
                 fresh = grp.head(cap_i)
                 fresh = fresh[
                     ~fresh["img_name"]

@@ -1,8 +1,4 @@
-"""Дашборды и визуализации (критерий «визуализации, графики»).
-
-Генерирует PNG в `reports/figures/` из метаданных и метрик.
-Материал для отчёта, презентации и раздела «итоговые визуализации».
-"""
+"""Генерация графиков проекта в `reports/figures/`."""
 
 from __future__ import annotations
 
@@ -75,7 +71,6 @@ def fig_training_curves():
 
 
 def fig_spark_local_vs_cluster():
-    # заполнить по факту прогонов: {"local": sec, "cluster": sec}
     p = Path("data/metrics/spark_times.json")
     if not p.exists():
         return
@@ -269,7 +264,6 @@ def fig_experiments_comparison():
         return
     data = json.loads(p.read_text(encoding="utf-8"))
     # clean-подмножество считается на другом (меньшем) тесте — в общее
-    # сравнение полных прогонов его не ставим
     rows = [
         (e["name"], float(e["top1"]), int(e.get("classes", 0)))
         for e in data["experiments"]
@@ -318,7 +312,7 @@ if __name__ == "__main__":
         try:
             fn()
             done += 1
-        except Exception as exc:  # нет данных — не повод падать всему отчёту
+        except Exception as exc:
             print(f"пропуск {fn.__name__}: {type(exc).__name__}: {exc}")
     made = sorted(p.name for p in FIG.glob("*.png"))
     print(f"готово {done} графиков, PNG в {FIG}: {len(made)} файлов")
