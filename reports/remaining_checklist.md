@@ -35,8 +35,8 @@
       хранение 0 ₽/мес;
       проект DataSphere **`brand-monitoring`** (`bt1duubncebofrd82mab`) создан,
       3 секрета добавлены, JupyterLab неактивен.
-- [x] **Затраты:** `analysis/cost_estimate.md`, `analysis/cost_report.md`
-      (обновить факт после прогона).
+- [x] **Затраты:** расчёт по тарифам и фактические расходы ведутся в
+      `reports/report.md` §6.2 (обновить факт после прогона).
 - [x] **Архивы:** `dist/brand_monitoring_dataset_v2.tar.gz`,
       `dist/brand_monitoring_artifacts.tar.gz` (пересобрать после финальных
       правок отчёта/презентации).
@@ -61,9 +61,9 @@
 - [ ] обновить `reports/report.md` §6.1–6.3 (ссылки на бакет и DataSphere,
       фактические расходы, скриншоты, убрать «не создавался»), пересобрать
       `reports/report.docx`;
-- [ ] обновить `analysis/cost_report.md` (реестр ресурсов, расходы, ссылки),
-      `README.md` §9–10, `reports/README_ARCHIVE.md`, при необходимости
-      `reports/presentation.pptx`;
+- [ ] обновить `reports/report.md` §6.1–6.3 (реестр ресурсов, расходы,
+      ссылки), `README.md` §9–10, `reports/README_ARCHIVE.md`, при
+      необходимости `reports/presentation.pptx`;
 - [ ] пересобрать `dist/brand_monitoring_artifacts.tar.gz`;
 - [ ] **ФИО и группа:** заменить «Фамилия Имя» / «группа №___» в `README.md`,
       `reports/report.md`, `config/settings.yaml`,

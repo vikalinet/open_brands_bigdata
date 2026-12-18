@@ -1,6 +1,0 @@
-# PySpark ETL-пайплайн (учебное задание «Большие данные»)
-pyspark==4.0.1
-pandas>=2.0
-
-# Загрузка в Object Storage (Yandex / S3-совместимый)
-boto3>=1.28

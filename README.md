@@ -1,6 +1,6 @@
 # Big Data: распознавание брендов по фотографиям на открытых данных
 
-**Итоговый проект курса «Big Data» — Фамилия Имя, группа №___**
+**Итоговый проект по автоматизации ML-пайплайна на больших данных — Калинина Виктория**
 
 Система мониторинга присутствия брендов на фотографиях из открытых источников:
 Spark-ETL фильтрует метаданные Wikimedia Commons и дамп Open Food Facts,
@@ -71,7 +71,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 - **Оговорка о развёртывании:** все прогоны выполнены на одном узле (VPS
   Beget, 4 vCPU, 5,8 ГБ RAM), Spark в режиме `local[*]`. Кластер Yandex Data
   Processing и бакет Object Storage не создавались — не было платёжного
-  аккаунта; это явно указано в отчёте (§6.3) и `analysis/cost_report.md`.
+  аккаунта; это явно указано в отчёте (§6.3).
   Критерий обработки допускает один узел вычислений с такой оговоркой.
 - Big data здесь — стадия ETL: из 151 млн строк в датасет попадает 3 415
   изображений, фильтрация и есть суть работы.
@@ -201,14 +201,14 @@ python tools/brands/make_presentation.py
 
 ```
 brand-monitoring/
-├── README.md, PLAN.md, HANDOVER.md
+├── README.md
 ├── dag/                 pipeline_dag.md — DAG стадий
 ├── docs/                open_data_sources.md, yandex_cloud_setup.md, STATUS_legacy.md
 ├── config/              settings.yaml, brands_catalog.csv, brand_quality.json
 ├── etl/                 00_probe_off_dump.py, 01..06 стадии, common.py, spark_session.py
 ├── training/            train_cls.py, clip_baseline.py, train_det.py (вне объёма), export_artifacts.py
 ├── synthesis/           make_synthetic.py, ocr_pseudo_bbox.py, fetch_logo_assets.py
-├── analysis/            dashboards.py, cost_estimate.md, cost_report.md
+├── analysis/            dashboards.py
 ├── tools/brands/        сбор, каталог, сплиты, md_to_docx.py, make_presentation.py
 ├── tools/cloud/         upload_artifacts.py, reeval.py, evaluate_clean.py, make_notebooks.py
 ├── notebooks/           4 ноутбука DataSphere (хранение, Spark, обучение, оценка)
@@ -222,7 +222,7 @@ brand-monitoring/
 - **Yandex Cloud не запускался** (нет платёжного аккаунта): бакет Object
   Storage, проект DataSphere и кластер Data Processing не создавались;
   фактические расходы Yandex Cloud — 0 ₽, расчёт по тарифам — в
-  `analysis/cost_estimate.md` и `reports/report.md` §6.2.
+  `reports/report.md` §6.2.
 - **Детекция YOLOv8s и синтетика** — вне базового объёма заявки (код-
   заготовки `synthesis/` и `training/train_det.py` есть).
 - **Один узел вычислений**: Spark работал в `local[*]`, кластерного замера
@@ -238,6 +238,5 @@ brand-monitoring/
 - Отчёт и презентация: `reports/report.docx`, `reports/presentation.pptx`
 - Архивы: `dist/brand_monitoring_dataset_v2.tar.gz`,
   `dist/brand_monitoring_artifacts.tar.gz`
-- Затраты: `analysis/cost_estimate.md` (тарифы и 3 сценария, минимум
-  ≈110–190 ₽), `analysis/cost_report.md` (факт: 0 ₽ в Yandex Cloud,
-  реестр ресурсов и чеклист уборки)
+- Затраты: расчёт по тарифам (минимум ≈110–190 ₽) и фактические расходы
+  приведены в `reports/report.md` §6.2.
