@@ -11,7 +11,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 
 > Отчёт: `reports/report.md` / `reports/report.docx` (10 рисунков встроены).
 > Презентация: `reports/presentation.pptx` (7 слайдов).
-> Детальный план и обоснования: `PLAN.md`, `dag/pipeline_dag.md`,
+> Детальный DAG и обоснования: `dag/pipeline_dag.md`,
 > `docs/open_data_sources.md`.
 
 ## 1. Ключевые цифры (замеры, декабрь 2026)
@@ -204,8 +204,8 @@ brand-monitoring/
 ├── docs/                open_data_sources.md
 ├── config/              settings.yaml, brands_catalog.csv, brand_quality.json
 ├── etl/                 00_probe_off_dump.py, 01..06 стадии, common.py, spark_session.py
-├── training/            train_cls.py, clip_baseline.py, train_det.py (вне объёма), export_artifacts.py
-├── synthesis/           make_synthetic.py, ocr_pseudo_bbox.py, fetch_logo_assets.py
+├── training/            train_cls.py, clip_baseline.py, export_artifacts.py
+├── synthesis/           fetch_logo_assets.py (логотипы Wikidata P154)
 ├── analysis/            dashboards.py
 ├── tools/brands/        сбор, каталог, сплиты, md_to_docx.py, make_presentation.py
 ├── tools/cloud/         upload_artifacts.py, reeval.py, evaluate_clean.py, make_notebooks.py
@@ -221,8 +221,8 @@ brand-monitoring/
   Storage, проект DataSphere и кластер Data Processing не создавались;
   фактические расходы Yandex Cloud — 0 ₽, расчёт по тарифам — в
   `reports/report.md` §6.2.
-- **Детекция YOLOv8s и синтетика** — вне базового объёма заявки (код-
-  заготовки `synthesis/` и `training/train_det.py` есть).
+- **Детекция YOLOv8s и синтетика** — вне базового объёма заявки; в
+  репозиторий не входят (рабочие заготовки остались вне сдачи в `notes/`).
 - **Один узел вычислений**: Spark работал в `local[*]`, кластерного замера
   speedup нет; в отчёте это оговорено явно.
 - **Метки уличного слоя частично шумные** (30 clean / 17 mixed / 17 noise из
