@@ -57,8 +57,7 @@ Open Food Facts) проверен отдельно: добавление пол�
   CC BY-SA; **NC/ND отсекаются всегда**;
 - каждая запись хранит `author`, `source_url`, `license`;
 - CC BY-SA помечается `commercial_ok=False`: коммерчески пригодны 850 фото
-  (CC0/PD/CC BY), для исследования доступны все 3 415;
-- фото с распознаваемыми лицами отсекаются YuNet-фильтром (`tools/brands/faces.py`).
+  (CC0/PD/CC BY), для исследования доступны все 3 415.
 
 ## 4. Обоснование big data и Spark
 
@@ -84,7 +83,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 Commons SQL-дамп 18,9 ГБ ──01 Python-поток──> Parquet+ZSTD 41 МБ (1,93 млн кандидатов)
         ──02 Spark: канонизация бренда──> 304 288 кандидатов, 223 бренда
         ──03 Commons API: скачивание (3 волны)──> 24 569 JPEG
-        ──04 RapidOCR + pHash + лица──> 2 122 фото, 124 бренда
+        ──04 RapidOCR + pHash-сплиты──> 2 122 фото, 124 бренда
 OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 записей / packshots
         ──05 консолидация (Parquet+ZSTD, industry/brand)──>
              curated: 3 415 фото, 124 класса (509 МБ)
@@ -152,8 +151,7 @@ pip install -r requirements.txt
 Нужны JDK 17 (Spark local mode), Python 3.10+; на Windows — `winutils.exe` /
 `hadoop.dll` (авто-подхватываются `etl/spark_session.py` из `tools/hadoop/bin`).
 Переменные для облака (опционально): `AWS_ACCESS_KEY_ID`,
-`AWS_SECRET_ACCESS_KEY`, `BM_BUCKET`, `BM_STORAGE=local|s3` (см. `.env.example`
-и `docs/yandex_cloud_setup.md`).
+`AWS_SECRET_ACCESS_KEY`, `BM_BUCKET`, `BM_STORAGE=local|s3` (см. `.env.example`).
 
 ### Полный цикл
 
@@ -203,7 +201,7 @@ python tools/brands/make_presentation.py
 brand-monitoring/
 ├── README.md
 ├── dag/                 pipeline_dag.md — DAG стадий
-├── docs/                open_data_sources.md, yandex_cloud_setup.md, STATUS_legacy.md
+├── docs/                open_data_sources.md
 ├── config/              settings.yaml, brands_catalog.csv, brand_quality.json
 ├── etl/                 00_probe_off_dump.py, 01..06 стадии, common.py, spark_session.py
 ├── training/            train_cls.py, clip_baseline.py, train_det.py (вне объёма), export_artifacts.py
@@ -212,7 +210,7 @@ brand-monitoring/
 ├── tools/brands/        сбор, каталог, сплиты, md_to_docx.py, make_presentation.py
 ├── tools/cloud/         upload_artifacts.py, reeval.py, evaluate_clean.py, make_notebooks.py
 ├── notebooks/           4 ноутбука DataSphere (хранение, Spark, обучение, оценка)
-├── reports/             report.md/.docx, presentation.pptx, figures/, checklist
+├── reports/             report.md/.docx, presentation.pptx, README_ARCHIVE.md, figures/
 ├── dist/                архивы датасета и артефактов (gitignored)
 └── data/                зоны raw/staged/curated, metrics (gitignored; metrics в архиве)
 ```

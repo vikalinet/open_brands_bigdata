@@ -1,4 +1,4 @@
-"""Стадия 04: OCR-гейт + фильтр лиц + pHash-кластеры + сплиты.
+"""Стадия 04: OCR-гейт + pHash-кластеры + сплиты.
 
 Вход:  raw/candidates/ + staged/candidates_meta_enriched.parquet
 Выход: curated/images/<industry>/<brand>/ + curated/splits.parquet
@@ -62,11 +62,6 @@ def box_height(box) -> int:
         return int(max(ys) - min(ys)) if ys else 0
     except (TypeError, IndexError):
         return 0
-
-
-def has_large_face(img) -> bool:
-    """TODO: вызвать tools/brands/faces.py (YuNet) — отсев фото с лицами."""
-    return False
 
 
 def _hash_int(h) -> int:
@@ -161,9 +156,6 @@ def _check_one(item) -> dict | None:
     """OCR одного файла; None если бренд не найден или фото отброшено."""
     file, brand = item
     try:
-        if has_large_face(Image.open(file)):
-            return {"file": file, "brand": brand, "ocr_ok": False,
-                    "reason": "face"}
         result = _ocr_image(file)
         if not brand_seen_on_image(result or [], _PATTERNS.get(brand, [brand]),
                                    _MIN_H):
