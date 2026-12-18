@@ -1,12 +1,10 @@
 # ETL / big data
 pyspark>=3.5
 boto3
-s3fs
 pyarrow>=15
 pandas
 pyyaml
 requests
-tqdm
 pyahocorasick
 
 # сбор и контроль качества изображений
@@ -19,10 +17,10 @@ imagehash
 torch>=2.2
 torchvision
 timm>=1.0
-ultralytics
 open-clip-torch
 
-# синтетика и визуализация
-cairosvg
+# визуализация и отчётность
 matplotlib
 seaborn
+python-docx
+python-pptx

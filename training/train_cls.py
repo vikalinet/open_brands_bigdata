@@ -1,7 +1,7 @@
 """Обучение классификатора брендов (timm + PyTorch), 2 стадии.
 
-Стадия pretrain  : public_logos + Open Food Facts + синтетика, БЕЗ целевых
-                   брендов — чтобы прирост от transfer learning был виден.
+Стадия pretrain  : Open Food Facts (product) + логотипы Wikidata P154 (logo),
+                   БЕЗ целевых брендов — чтобы прирост от transfer learning был виден.
 Стадия finetune  : curated африканские бренды, class weights для long-tail.
 
 Запуск (GPU-конфигурация DataSphere):

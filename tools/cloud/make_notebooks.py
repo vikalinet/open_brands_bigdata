@@ -246,7 +246,7 @@ if torch.cuda.is_available():
     print("GPU:", torch.cuda.get_device_name(0))'''),
         md("## Данные: splits.parquet из S3\n"
            "\n"
-           "Фото не копируем локально: `s3fs` читает WebP прямо из бакета.\n"
+           "Фото не копируем локально: `boto3` читает WebP прямо из бакета.\n"
            "При 479 МБ и 2118 файлах это быстрее, чем ждать копирования."),
         code('''import io, json
 import pandas as pd
