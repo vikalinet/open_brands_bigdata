@@ -210,8 +210,19 @@ def fig_etl_funnel():
     if not p.exists():
         return
     steps = json.loads(p.read_text(encoding="utf-8"))
-    names = list(steps)
-    values = [steps[k] for k in names]
+    # ключи JSON — английские; для подписей графика переводим в русский текст
+    labels = {
+        "commons_dump_rows": "дамп Commons (кортежей)",
+        "candidates_by_filename": "кандидатов по имени файла",
+        "after_brand_canonicalization": "после канонизации бренда",
+        "downloaded_photos": "скачано фото (3 волны)",
+        "passed_ocr_gate": "прошло OCR-гейт",
+        "openfoodfacts_products": "products Open Food Facts",
+        "final_dataset_rows": "в финальном датасете",
+    }
+    keys = list(steps)
+    names = [labels.get(k, k) for k in keys]
+    values = [steps[k] for k in keys]
     plt.figure(figsize=(9, 5))
     plt.barh(names[::-1], values[::-1], color="#c44e52")
     plt.xscale("log")

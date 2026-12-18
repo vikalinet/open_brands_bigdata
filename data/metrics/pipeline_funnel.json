@@ -1,9 +1,9 @@
 {
-  "дамп Commons (кортежей)": 151024555,
-  "кандидатов по имени файла": 1932501,
-  "после канонизации бренда": 304288,
-  "скачано фото (3 волны)": 24569,
-  "прошло OCR-гейт": 2122,
-  "products Open Food Facts": 2820,
-  "в финальном датасете": 3415
+  "commons_dump_rows": 151024555,
+  "candidates_by_filename": 1932501,
+  "after_brand_canonicalization": 304288,
+  "downloaded_photos": 24569,
+  "passed_ocr_gate": 2122,
+  "openfoodfacts_products": 2820,
+  "final_dataset_rows": 3415
 }

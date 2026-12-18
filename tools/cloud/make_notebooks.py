@@ -187,12 +187,12 @@ print("строк:", df.count())'''),
 by_industry = (
     df.groupBy("industry")
       .agg(
-          F.count("*").alias("фото"),
-          F.countDistinct("brand").alias("брендов"),
+          F.count("*").alias("photos"),
+          F.countDistinct("brand").alias("brands"),
           F.round(F.avg(F.col("commercial_ok").cast("double")), 3)
-           .alias("доля_commercial_ok"),
+           .alias("commercial_ok_share"),
       )
-      .orderBy(F.desc("фото"))
+      .orderBy(F.desc("photos"))
 )
 by_industry.show(truncate=False)'''),
         md("## Топ-бренды и long-tail\n"
@@ -200,13 +200,13 @@ by_industry.show(truncate=False)'''),
            "Long-tail — причина, по которой в обучении стоит `--min-class-size 3`:\n"
            "медиана 3 фото на класс, часть брендов представлена 1–2 кадрами."),
         code('''by_brand = (
-    df.groupBy("brand").agg(F.count("*").alias("фото"))
-      .orderBy(F.desc("фото"))
+    df.groupBy("brand").agg(F.count("*").alias("photos"))
+      .orderBy(F.desc("photos"))
 )
 by_brand.show(10, truncate=False)
 
 import numpy as np
-counts = [r["фото"] for r in by_brand.collect()]
+counts = [r["photos"] for r in by_brand.collect()]
 print(f"брендов: {len(counts)}")
 print(f"медиана фото на бренд: {np.median(counts):.0f}")
 print(f"брендов с 1-2 фото: {sum(1 for c in counts if c <= 2)}")'''),
@@ -417,13 +417,13 @@ print("только 38 чистых брендов:", {k: clean[k] for k in ("to
         code('''import pandas as pd
 
 rows = [
-    {"модель": "случайное угадывание (119 классов)", "классов": 119,
+    {"model": "случайное угадывание (119 классов)", "classes": 119,
      "top1": 1 / 119, "top5": 5 / 119, "macro_f1": None},
-    {"модель": "CLIP zero-shot", "классов": clip["n_classes"],
+    {"model": "CLIP zero-shot", "classes": clip["n_classes"],
      "top1": clip["top1"], "top5": clip["top5"], "macro_f1": None},
-    {"модель": "EfficientNet-B0 (улица + OFF)", "классов": 119,
+    {"model": "EfficientNet-B0 (улица + OFF)", "classes": 119,
      "top1": ft["top1"], "top5": ft["top5"], "macro_f1": ft["macro_f1"]},
-    {"модель": "то же, 38 чистых брендов", "классов": clean["n_classes_eval"],
+    {"model": "то же, 38 чистых брендов", "classes": clean["n_classes_eval"],
      "top1": clean["top1"], "top5": clean["top5"], "macro_f1": clean["macro_f1"]},
 ]
 pd.DataFrame(rows).round(4)'''),
