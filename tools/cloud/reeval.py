@@ -43,6 +43,7 @@ class EvalDataset(Dataset):
         row = self.frame.iloc[i]
         path = IMAGES / row.industry / row.brand / (Path(row.file).stem + ".webp")
         img = Image.open(path).convert("RGB")
+
         return self.tf(img), self.idx[row.brand], i
 
 
@@ -86,6 +87,7 @@ def main() -> None:
     probs: list[float] = []
     top5_hits: list[bool] = []
     order: list[int] = []
+
     with torch.no_grad():
         for x, y, idx in dl:
             logits = model(x.to(device)).cpu()
@@ -106,12 +108,15 @@ def main() -> None:
     present = sorted(set(y_true) | set(y_pred))
     pos = {c: i for i, c in enumerate(present)}
     cm = [[0] * len(present) for _ in present]
+
     for t, p in zip(y_true, y_pred):
         cm[pos[t]][pos[p]] += 1
+
     assert sum(sum(r) for r in cm) == n, "матрица потеряла объекты"
 
     # macro-F1 по классам, которые реально есть в подвыборке
     f1s = []
+
     for c in sorted(set(y_true)):
         tp = sum(1 for t, p in zip(y_true, y_pred) if t == c and p == c)
         fp = sum(1 for t, p in zip(y_true, y_pred) if t != c and p == c)
@@ -119,6 +124,7 @@ def main() -> None:
         prec = tp / (tp + fp) if tp + fp else 0.0
         rec = tp / (tp + fn) if tp + fn else 0.0
         f1s.append(2 * prec * rec / (prec + rec) if prec + rec else 0.0)
+
     macro_f1 = sum(f1s) / len(f1s) if f1s else 0.0
 
     metrics_path = ROOT / args.metrics
@@ -147,6 +153,7 @@ def main() -> None:
     )
 
     rows = []
+
     for k, i in enumerate(order):
         row = frame.iloc[i]
         rows.append(
@@ -160,6 +167,7 @@ def main() -> None:
                 "correct": int(y_true[k] == y_pred[k]),
             }
         )
+
     pd.DataFrame(rows).to_csv(
         ROOT / "data" / "metrics" / "predictions.csv", index=False, encoding="utf-8"
     )

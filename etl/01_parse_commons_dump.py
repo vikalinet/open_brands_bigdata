@@ -35,6 +35,9 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from etl.common import load_brands_catalog  # noqa: E402
+
 DUMP = ROOT / "data" / "raw" / "commons_dump" / "commonswiki-latest-image.sql.gz"
 OUT = ROOT / "data" / "staged" / "dump_parsed"
 
@@ -66,15 +69,18 @@ _REGEX_META = set("[](){}*+?\\")
 def _first_letter(name: str) -> str:
     """Ключ партиции: первая буква имени в нижнем регистре (a–z, иначе 'other')."""
     ch = name[:1].lower()
+
     return ch if ch.isalpha() and ch.isascii() else "other"
 
 
 def _flush(buffers: dict[str, list], out_root: Path, part_idx: dict[str, int]) -> int:
     """Сбросить накопленные строки в Parquet-партиции. Возвращает число строк."""
     total = 0
+
     for letter, rows in buffers.items():
         if not rows:
             continue
+
         cols = list(zip(*rows))
         table = pa.table(
             {
@@ -92,6 +98,7 @@ def _flush(buffers: dict[str, list], out_root: Path, part_idx: dict[str, int]) -
         part_idx[letter] = idx + 1
         total += len(rows)
         rows.clear()
+
     return total
 
 
@@ -106,23 +113,29 @@ def _load_brand_keywords():
     В автомат попадают только буквальные подстроки: сложные регекс-алиасы
     (с [ ] ( ) * + ?) не годятся для AC, они обрабатываются на стадии 02.
     """
-    from etl.common import load_brands_catalog
-
     words: set[str] = set()
+
     for row in load_brands_catalog().to_dict("records"):
         brand = str(row.get("brand") or "").strip()
         alias = str(row.get("aliases_regex") or "").strip()
+
         if brand:
             words.add(brand.lower())
+
         # метасимволы регекса — признак сложного алиаса: такой не кладём в AC
         if alias and "|" not in alias and not (_REGEX_META & set(alias)):
             words.add(alias.lower())
+
     if not words:
         return None
+
     automaton = ahocorasick.Automaton()
+
     for w in sorted(words, key=len, reverse=True):
         automaton.add_word(w, w)
+
     automaton.make_automaton()
+
     return automaton
 
 
@@ -145,6 +158,7 @@ def parse(
 
     with gzip.open(dump_path, "rt", encoding="utf-8", errors="replace") as fh:
         buf = ""
+
         while chunk := fh.read(1 << 22):  # 4 MiB
             buf += chunk
             # Режем по границе кортежей, чтобы не разорвать строку посередине.
@@ -152,8 +166,10 @@ def parse(
             # через запятую и перенос строки. Разделитель собран из chr(10),
             # чтобы не путать экранирование в этом файле.
             cut = buf.rfind(SEP)
+
             if cut == -1:
                 continue
+
             segment, buf = buf[: cut + 2], buf[cut + 2 :]
             segs += 1
 
@@ -169,11 +185,13 @@ def parse(
 
             rows = TUPLE_RE.findall(segment)
             seen += len(rows)
+
             for name, size, width, height in rows:
                 if automaton is not None and not next(
                     automaton.iter(name.lower()), None
                 ):
                     continue
+
                 buffers.setdefault(_first_letter(name), []).append(
                     (
                         name,
@@ -184,14 +202,18 @@ def parse(
                 )
                 total += 1
                 since_flush += 1
+
                 if limit_rows and total >= limit_rows:
                     break
+
             if limit_rows and total >= limit_rows:
                 print(f"достигнут лимит {limit_rows:,} строк", flush=True)
                 break
+
             if since_flush >= BATCH_ROWS:
                 _flush(buffers, out_root, part_idx)
                 since_flush = 0
+
             if segs % report_every == 0:
                 elapsed = time.time() - started
                 speed = seen / max(elapsed, 1e-9)
@@ -201,14 +223,17 @@ def parse(
                     f"{elapsed / 60:.1f} мин",
                     flush=True,
                 )
+
         # хвост файла
         if not limit_rows or total < limit_rows:
             for name, size, width, height in TUPLE_RE.findall(buf):
                 seen += 1
+
                 if automaton is not None and not next(
                     automaton.iter(name.lower()), None
                 ):
                     continue
+
                 buffers.setdefault(_first_letter(name), []).append(
                     (
                         name,
@@ -218,6 +243,7 @@ def parse(
                     )
                 )
                 total += 1
+
                 if limit_rows and total >= limit_rows:
                     break
 
@@ -231,6 +257,7 @@ def parse(
     print(f"просмотрено кортежей до фильтра: {seen:,}")
     print(f"партиций first_letter: {len(part_idx)}")
     print(f"Parquet: {out_root}")
+
     return total
 
 
@@ -259,8 +286,10 @@ def main() -> None:
     args = ap.parse_args()
 
     dump_path = Path(args.dump)
+
     if not dump_path.exists():
         raise SystemExit(f"нет дампа: {dump_path}")
+
     parse(
         dump_path,
         Path(args.out),

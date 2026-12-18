@@ -51,6 +51,7 @@ def off_schema() -> StructType:
             StructField("imgid", StringType()),
         ]
     )
+
     return StructType(
         [
             StructField("code", StringType()),
@@ -116,6 +117,7 @@ def front_url_expr(img_size: int = 400):
         F.substring(code, 7, 3),
         F.substring(code, 10, F.length(code) - 9),
     )
+
     return F.concat(
         F.lit(IMG_BASE),
         path,
@@ -148,8 +150,10 @@ def _s(value) -> str:
     """
     if value is None:
         return ""
+
     if isinstance(value, float) and value != value:  # NaN
         return ""
+
     return str(value).strip()
 
 
@@ -160,26 +164,34 @@ def _build_brand_patterns(catalog) -> str:
     строка берётся целиком как (?:…)-альтернатива.
     """
     parts: list[str] = []
+
     for b in _catalog_rows(catalog):
         if isinstance(b, dict):
             name = _s(b.get("brand"))
+
             if name:
                 parts.append(re.escape(name))
+
             al = _s(b.get("aliases_regex"))
+
             if al:
                 parts.append(f"(?:{al})")
         elif _s(b):
             parts.append(re.escape(_s(b)))
+
     if not parts:
         raise ValueError(
             "каталог брендов пуст — фильтр соберёт всё; "
             "проверьте config/brands_catalog.csv"
         )
+
     raw = "(?i)" + "|".join(parts)
+
     try:
         re.compile(raw)
     except re.error as exc:
         raise ValueError(f"битый aliases_regex в каталоге брендов: {exc}") from exc
+
     return raw
 
 
@@ -192,6 +204,7 @@ def _strip_tag_prefix(tag: str) -> str:
     """Срезает языковой/региональный префикс OFF: 'xx:woolworths-food' →
     'woolworths food', 'en:south-africa' → 'south africa'."""
     tag = str(tag).split(":")[-1]
+
     return tag.replace("-", " ").strip().lower()
 
 
@@ -213,27 +226,34 @@ def _brand_rules(catalog) -> list[tuple[re.Pattern, str, re.Pattern | None]]:
     deny_regex отбраковывает ложные срабатывания (Shoprite USA и т.п.).
     """
     triples: list[tuple[str, str, str]] = []
+
     for b in _catalog_rows(catalog):
         if isinstance(b, dict):
             name = _s(b.get("brand"))
+
             if not name:
                 continue
+
             canon = _safe_name(name)
             deny = _s(b.get("deny_regex"))
             triples.append((re.escape(name), canon, deny))
             al = _s(b.get("aliases_regex"))
+
             if al and al.lower() != name.lower():
                 triples.append((al, canon, deny))
         elif _s(b):
             name = _s(b)
             triples.append((re.escape(name), _safe_name(name), ""))
+
     triples.sort(key=lambda t: len(t[0]), reverse=True)
     rules = [
         (_compile(pat, pat), canon, _compile(deny, f"deny:{canon}") if deny else None)
         for pat, canon, deny in triples
     ]
+
     if not rules:
         raise ValueError("каталог брендов пуст — проверьте config/brands_catalog.csv")
+
     return rules
 
 
@@ -247,6 +267,7 @@ def _tags_clean_expr(col_name: str = "brands_tags"):
             F.element_at(F.split(t, F.lit(":")), F.lit(-1)), F.lit("-"), F.lit(" ")
         ),
     )
+
     return F.lower(F.concat_ws(" ; ", cleaned))
 
 
@@ -263,15 +284,19 @@ def brand_expr(rules) -> "F.Column":
         " || ", F.lower(F.coalesce(F.col("brands"), F.lit(""))), _tags_clean_expr()
     )
     expr = None
+
     for pat, canon, deny in rules:
         cond = hay.rlike(pat.pattern)
+
         if deny is not None:
             cond = cond & ~hay.rlike(deny.pattern)
+
         expr = (
             F.when(cond, F.lit(canon))
             if expr is None
             else expr.when(cond, F.lit(canon))
         )
+
     return expr.otherwise(F.lit(None)) if expr is not None else F.lit(None)
 
 
@@ -281,18 +306,23 @@ def brand_expr(rules) -> "F.Column":
 def _download_one(job):
     """Скачать одно фото. Возвращает (code, path|None)."""
     session, out_root, code, brand, url = job
+
     if not url or not brand:
         return code, None
+
     out_dir = Path(out_root) / brand
     out_dir.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^\w.-]", "_", str(code))
     target = out_dir / f"{safe}.jpg"
+
     if target.exists() and target.stat().st_size > 0:
         return code, str(target)
+
     try:
         r = session.get(url, timeout=60)
         r.raise_for_status()
         target.write_bytes(r.content)
+
         return code, str(target)
     except requests.RequestException:
         return code, None
@@ -346,8 +376,10 @@ def main() -> None:
         """Размер стадии — только по флагу: каждый count пересчитывает дамп."""
         if not args.count_stages:
             return None
+
         n = frame.count()
         print(f"  {label}: {n:,}".replace(",", " "))
+
         return n
 
     print(f"читаем дамп: {args.dump}")
@@ -417,10 +449,13 @@ def main() -> None:
 
     n_final = df.count()
     n_brands = df.select("brand").distinct().count()
+
     if args.count_only:
         print(f"count-only: rows={n_final} brands={n_brands}")
         spark.stop()
+
         return
+
     df.write.mode("overwrite").partitionBy("brand").parquet(staged_off)
     print(f"в выборке: продуктов={n_final:,} брендов={n_brands}".replace(",", " "))
     print(f"Parquet: {staged_off}")
@@ -428,6 +463,7 @@ def main() -> None:
     if args.no_download:
         print("--no-download: скачивание пропущено")
         spark.stop()
+
         return
 
     #    collect() вместо toPandas(): toPandas() поднимает Python-worker,
@@ -438,6 +474,7 @@ def main() -> None:
     session.headers["User-Agent"] = settings["collect"]["user_agent"]
 
     jobs = [(session, raw_off, r.code, r.brand, r.image_url) for r in rows]
+
     with ThreadPoolExecutor(args.workers) as pool:
         results = dict(pool.map(_download_one, jobs))
 

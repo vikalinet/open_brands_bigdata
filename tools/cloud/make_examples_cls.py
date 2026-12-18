@@ -41,6 +41,7 @@ def load_font(size: int = FONT_SIZE):
             return ImageFont.truetype(name, size)
         except Exception:
             continue
+
     return ImageFont.load_default()
 
 
@@ -60,6 +61,7 @@ class EvalDataset(Dataset):
     def __getitem__(self, i: int):
         row = self.frame.iloc[i]
         img = Image.open(photo_path(row)).convert("RGB")
+
         return self.tf(img), self.idx[row.brand], i
 
 
@@ -74,9 +76,11 @@ def contact_sheet(
     """Сетка фото: строки — бренды, столбцы — примеры."""
     rng = random.Random(seed)
     counts = df.brand.value_counts()
+
     if brands is None:
         # Берём бренды с максимумом фото: по ним видно разнообразие съёмки
         brands = list(counts.head(12).index)
+
     font = load_font(FONT_SIZE)
     font_small = load_font(12)
 
@@ -87,6 +91,7 @@ def contact_sheet(
     H = top + rows * (TILE + PAD + label_h) + PAD
     sheet = Image.new("RGB", (W, H), "white")
     draw = ImageDraw.Draw(sheet)
+
     if title:
         draw.text((PAD, PAD), title, fill="black", font=load_font(19))
 
@@ -99,17 +104,21 @@ def contact_sheet(
         )
         sub = df[df.brand == brand]
         picks = rng.sample(range(len(sub)), min(per_brand, len(sub)))
+
         for c, pi in enumerate(picks):
             row = sub.iloc[pi]
+
             try:
                 img = Image.open(photo_path(row)).convert("RGB")
             except Exception:
                 continue
+
             img.thumbnail((TILE, TILE), Image.LANCZOS)
             x = PAD + c * (TILE + PAD)
             y = top + PAD + r * (TILE + PAD + label_h) + label_h
             sheet.paste(img, (x, y))
             draw.rectangle([x, y, x + TILE, y + TILE], outline="#cccccc")
+
             if c == 0:
                 draw.text(
                     (x + 2, y + TILE - 14),
@@ -140,10 +149,12 @@ def predictions_grid(rows: list[dict], out: Path, title: str) -> None:
         r, c = divmod(i, cols)
         x = PAD + c * (TILE + PAD)
         y = 40 + PAD + r * (TILE + PAD + label_h)
+
         try:
             img = Image.open(item["path"]).convert("RGB")
         except Exception:
             continue
+
         img.thumbnail((TILE, TILE), Image.LANCZOS)
         sheet.paste(img, (x, y))
         draw.rectangle([x, y, x + TILE, y + TILE], outline="#cccccc")
@@ -189,6 +200,7 @@ def main() -> None:
         # Листы по всем классам: единственный способ не гадать, где на фото
         # реальная вывеска, а где совпадение фамилии с названием бренда.
         ordered = list(df.brand.value_counts().index)
+
         for start in range(0, len(ordered), args.per_sheet):
             chunk = ordered[start : start + args.per_sheet]
             n = start // args.per_sheet + 1
@@ -225,11 +237,13 @@ def main() -> None:
     good: list[dict] = []
     bad: list[dict] = []
     correct = total = 0
+
     with torch.no_grad():
         for x, y, idx in dl:
             logits = model(x.to(device)).cpu()
             pred = logits.argmax(1)
             prob = logits.softmax(1).max(1).values
+
             for k in range(len(y)):
                 i = int(idx[k])
                 row = test.iloc[i]

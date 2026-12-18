@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import time
 from pathlib import Path
 
 import ahocorasick
@@ -46,8 +47,10 @@ def _s(value) -> str:
     """Ячейка каталога -> строка (pandas читает пустые как NaN)."""
     if value is None:
         return ""
+
     if isinstance(value, float) and value != value:
         return ""
+
     return str(value).strip()
 
 
@@ -67,16 +70,20 @@ class Matcher:
 
         for row in catalog_rows:
             name = _s(row.get("brand"))
+
             if not name:
                 continue
+
             canon = _safe_name(name)
             deny = _s(row.get("deny_regex"))
+
             if deny and deny not in self.deny_cache:
                 self.deny_cache[deny] = re.compile(f"(?i)(?:{deny})")
 
             # буквальные алиасы -> автомат
             literals = {name.lower()}
             alias = _s(row.get("aliases_regex"))
+
             if alias and alias.lower() != name.lower():
                 if _REGEX_META & set(alias):
                     self.complex.append(
@@ -89,6 +96,7 @@ class Matcher:
                     self._complex_raw.append(alias)
                 else:
                     literals.add(alias.lower())
+
             for lit in literals:
                 if lit:
                     # value: (длина литерала, canon, deny-regex|None)
@@ -96,6 +104,7 @@ class Matcher:
                         lit,
                         (len(lit), canon, self.deny_cache.get(deny) if deny else None),
                     )
+
         self.auto.make_automaton()
         # 366 сложных алиасов, проверяемых по одному, давали ~2.7 тыс. строк/с
         # (12 мин на 1.93 млн). Один объединённый паттерн отсекает почти все
@@ -113,29 +122,38 @@ class Matcher:
         """Совпадение стоит на границах слов (не внутри другого слова)."""
         before_ok = start == 0 or not name[start - 1].isalnum()
         after_ok = end + 1 >= len(name) or not name[end + 1].isalnum()
+
         return before_ok and after_ok
 
     def __call__(self, name: str) -> str | None:
         low = name.lower()
         best: tuple[int, str] | None = None
+
         for end_idx, (length, canon, deny_re) in self.auto.iter(low):
             start = end_idx - length + 1
+
             if not self._word_boundaries(low, start, end_idx):
                 continue
+
             if deny_re is not None and deny_re.search(low):
                 continue
+
             if best is None or length > best[0]:
                 best = (length, canon)
+
         if best is not None:
             return best[1]
+
         # сложные алиасы: только если AC ничего не дал и есть хоть одно
         # совпадение объединённого паттерна
         if self.complex_any is not None and self.complex_any.search(low):
             for pattern, canon, deny_re in self.complex:
                 if deny_re is not None and deny_re.search(low):
                     continue
+
                 if pattern.search(low):
                     return canon
+
         return None
 
 
@@ -164,20 +182,21 @@ def main() -> None:
     print(f"входных строк: {len(df):,}".replace(",", " "))
 
     # канонизация с прогрессом: 1.93 млн строк идут несколько минут
-    import time
-
     names = df["img_name"].tolist()
     brands: list[str | None] = []
     t0 = time.time()
     step = 200_000
+
     for i, name in enumerate(names):
         brands.append(matcher(name))
+
         if (i + 1) % step == 0:
             print(
                 f"  канонизировано {i + 1:,} / {len(names):,} "
                 f"({(i + 1) / max(time.time() - t0, 1e-9):,.0f} строк/с)",
                 flush=True,
             )
+
     df["brand"] = brands
     df = df[df["brand"].notna()]
     print(f"с брендом: {len(df):,}".replace(",", " "))

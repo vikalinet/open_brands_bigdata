@@ -34,6 +34,7 @@ def add_slide(prs, title: str, subtitle: str | None = None):
     p.font.size = Pt(30)
     p.font.bold = True
     p.font.color.rgb = DARK
+
     if subtitle:
         sb = slide.shapes.add_textbox(
             Inches(0.7), Inches(1.25), W - Inches(1.4), Inches(0.5)
@@ -42,6 +43,7 @@ def add_slide(prs, title: str, subtitle: str | None = None):
         sp.text = subtitle
         sp.font.size = Pt(15)
         sp.font.color.rgb = GREY
+
     return slide
 
 
@@ -51,20 +53,25 @@ def add_bullets(slide, items, left=0.7, top=1.9, width=6.0, size=16):
     )
     tf = box.text_frame
     tf.word_wrap = True
+
     for i, item in enumerate(items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.text = item
         p.font.size = Pt(size)
         p.font.color.rgb = DARK
         p.space_after = Pt(10)
+
     return box
 
 
 def add_image(slide, name, left, top, width):
     path = FIG / name
+
     if not path.exists():
         return False
+
     slide.shapes.add_picture(str(path), Inches(left), Inches(top), width=Inches(width))
+
     return True
 
 
@@ -78,6 +85,7 @@ def add_table(slide, header, rows, left=0.7, top=1.9, width=11.9):
         Inches(0.42 * (len(rows) + 1)),
     )
     table = shape.table
+
     for j, val in enumerate(header):
         cell = table.cell(0, j)
         cell.text = val
@@ -86,11 +94,13 @@ def add_table(slide, header, rows, left=0.7, top=1.9, width=11.9):
         cell.text_frame.paragraphs[0].font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
         cell.fill.solid()
         cell.fill.fore_color.rgb = ACCENT
+
     for i, row in enumerate(rows, start=1):
         for j, val in enumerate(row):
             cell = table.cell(i, j)
             cell.text = str(val)
             cell.text_frame.paragraphs[0].font.size = Pt(12)
+
     return shape
 
 
@@ -122,8 +132,10 @@ def main() -> None:
         "Задача и данные",
         "Найти бренд на фото: улица и полка. 151 млн строк сырья",
     )
+
     if not add_image(s, "etl_funnel.png", 6.5, 1.8, 6.2):
         add_image(s, "candidates_per_brand.png", 6.5, 1.8, 6.2)
+
     add_bullets(
         s,
         [

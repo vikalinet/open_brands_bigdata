@@ -39,6 +39,7 @@ def add_runs(paragraph, text, base_size=None):
     for chunk in re.split(r"(\*\*.+?\*\*|`[^`]+`)", text):
         if not chunk:
             continue
+
         if chunk.startswith("**") and chunk.endswith("**"):
             run = paragraph.add_run(chunk[2:-2])
             run.bold = True
@@ -48,40 +49,53 @@ def add_runs(paragraph, text, base_size=None):
             run.font.color.rgb = RGBColor(0xA3, 0x1D, 0x1D)
         else:
             run = paragraph.add_run(chunk)
+
         if base_size:
             run.font.size = Pt(base_size)
+
     return paragraph
 
 
 def parse_table(block):
     rows = []
+
     for line in block:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
+
         if all(re.fullmatch(r":?-{2,}:?", c or "-") for c in cells):
             continue
+
         rows.append(cells)
+
     return rows
 
 
 def add_table(doc, rows):
     if not rows:
         return
+
     ncols = max(len(r) for r in rows)
     table = doc.add_table(rows=0, cols=ncols)
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.LEFT
+
     for i, cells in enumerate(rows):
         row = table.add_row().cells
+
         for j in range(ncols):
             text = cells[j] if j < len(cells) else ""
             para = row[j].paragraphs[0]
             add_runs(para, text, base_size=10)
+
             for run in para.runs:
                 run.font.name = BODY_FONT
+
                 if i == 0:
                     run.bold = True
+
             if i == 0:
                 set_cell_bg(row[j], "D9E2F3")
+
     doc.add_paragraph()
 
 
@@ -93,6 +107,7 @@ def add_code_block(doc, lines):
         run = para.add_run(line if line else " ")
         run.font.name = MONO_FONT
         run.font.size = Pt(9)
+
     doc.add_paragraph()
 
 
@@ -101,13 +116,17 @@ def add_image(doc, alt, rel_path, base_dir):
     img_path = (
         (base_dir / rel_path).resolve() if not os.path.isabs(rel_path) else rel_path
     )
+
     if not os.path.exists(img_path):
         para = doc.add_paragraph()
         add_runs(para, f"[нет файла: {rel_path}]")
+
         return
+
     para = doc.add_paragraph()
     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
     para.add_run().add_picture(str(img_path), width=Inches(6.2))
+
     if alt:
         cap = doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -120,6 +139,7 @@ def add_image(doc, alt, rel_path, base_dir):
 def convert(src, dst):
     with open(src, encoding="utf-8") as f:
         raw = f.read().splitlines()
+
     base_dir = Path(src).resolve().parent
 
     doc = Document()
@@ -127,11 +147,13 @@ def convert(src, dst):
     doc.styles["Normal"].font.size = Pt(11)
 
     i = 0
+
     while i < len(raw):
         line = raw[i]
         stripped = line.strip()
 
         m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
+
         if m:
             add_image(doc, m.group(1), m.group(2), base_dir)
             i += 1
@@ -139,41 +161,50 @@ def convert(src, dst):
 
         if stripped.startswith(">"):
             text = re.sub(r"^>\s?", "", stripped)
+
             if text:
                 para = doc.add_paragraph()
                 para.paragraph_format.left_indent = Pt(12)
                 run = para.add_run(text)
                 run.italic = True
                 run.font.color.rgb = RGBColor(0x44, 0x44, 0x44)
+
             i += 1
             continue
 
         if stripped.startswith("```"):
             block = []
             i += 1
+
             while i < len(raw) and not raw[i].strip().startswith("```"):
                 block.append(raw[i])
                 i += 1
+
             add_code_block(doc, block)
             i += 1
             continue
 
         if stripped.startswith("|"):
             block = []
+
             while i < len(raw) and raw[i].strip().startswith("|"):
                 block.append(raw[i])
                 i += 1
+
             add_table(doc, parse_table(block))
             continue
 
         m = re.match(r"^(#{1,4})\s+(.*)$", stripped)
+
         if m:
             level = len(m.group(1))
             text = m.group(2)
+
             if level == 1:
                 doc.add_heading(text, level=0)
             else:
                 doc.add_heading(re.sub(r"\*\*|`", "", text), level=level - 1)
+
             i += 1
             continue
 
@@ -182,6 +213,7 @@ def convert(src, dst):
             continue
 
         m = re.match(r"^(\s*)[-*]\s+(.*)$", line)
+
         if m:
             indent = len(m.group(1))
             para = doc.add_paragraph(
@@ -192,6 +224,7 @@ def convert(src, dst):
             continue
 
         m = re.match(r"^(\s*)(\d+)\.\s+(.*)$", line)
+
         if m:
             para = doc.add_paragraph(style="List Number")
             add_runs(para, m.group(3))
@@ -201,9 +234,11 @@ def convert(src, dst):
         if stripped:
             para = doc.add_paragraph()
             add_runs(para, stripped)
+
         i += 1
 
     doc.save(dst)
+
     return dst
 
 

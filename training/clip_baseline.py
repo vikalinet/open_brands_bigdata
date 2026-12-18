@@ -4,8 +4,8 @@
 
 Выход: data/metrics/clip_baseline.json
 
-Классы отбираются с тем же --min-class-size, что и в train_cls.
-и цифры несопоставимы.
+Классы отбираются с тем же --min-class-size, что и в train_cls,
+иначе наборы классов различаются и цифры несопоставимы.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import json
 import sys
 from pathlib import Path
 
+import open_clip
 import pandas as pd
 import torch
 from PIL import Image
@@ -52,8 +53,6 @@ def main() -> None:
     settings = load_settings()["models"]["clip"]
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    import open_clip
-
     model, _, preprocess = open_clip.create_model_and_transforms(
         settings["arch"], pretrained="openai"
     )
@@ -61,16 +60,20 @@ def main() -> None:
     model = model.to(device).eval()
 
     manifest = Path(args.manifest or "data/curated/splits.parquet")
+
     if not manifest.exists():
         raise SystemExit(f"нет {manifest} — сначала etl/04")
+
     full = pd.read_parquet(manifest)
 
     # те же классы, что видит классификатор
     train_counts = full[full.split == "train"].brand.value_counts()
     keep = set(train_counts[train_counts >= args.min_class_size].index)
     test = full[(full.split == "test") & (full.brand.isin(keep))]
+
     if args.max_images:
         test = test.head(args.max_images)
+
     if test.empty:
         raise SystemExit("в тестовом сплите нет строк")
 
@@ -85,6 +88,7 @@ def main() -> None:
     pfeat = pfeat / pfeat.norm(dim=-1, keepdim=True)
 
     correct, correct5 = 0, 0
+
     for row in test.itertuples():
         img = preprocess(Image.open(row.file).convert("RGB")).unsqueeze(0).to(device)
         ifeat = model.encode_image(img)
@@ -105,8 +109,10 @@ def main() -> None:
         "top5": round(correct5 / n, 4),
     }
     Path("data/metrics").mkdir(parents=True, exist_ok=True)
+
     with open("data/metrics/clip_baseline.json", "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=2, ensure_ascii=False)
+
     print(out)
 
 

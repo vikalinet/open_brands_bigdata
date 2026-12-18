@@ -20,19 +20,26 @@ PATTERN = re.compile(r"\{'epoch'.*\}")
 
 def main() -> None:
     result: dict[str, list[dict]] = {}
+
     for name, path in LOGS.items():
         rows: list[dict] = []
+
         if path.exists():
             text = path.read_text(encoding="utf-8", errors="replace")
+
             for line in text.splitlines():
                 match = PATTERN.search(line)
+
                 if not match:
                     continue
+
                 try:
                     rows.append(ast.literal_eval(match.group(0)))
                 except (ValueError, SyntaxError):
                     continue
+
         result[name] = rows
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print({k: len(v) for k, v in result.items()})

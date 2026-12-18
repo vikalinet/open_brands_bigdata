@@ -25,6 +25,7 @@ CHUNK = 8 * 1024 * 1024
 
 def main() -> int:
     parts = sorted(DUMP_DIR.glob("part_*"))
+
     if not parts:
         print("нет файлов part_* — склеивать нечего")
         return 0
@@ -40,25 +41,32 @@ def main() -> int:
         for part in parts:
             size = part.stat().st_size
             copied = 0
+
             with part.open("rb") as src:
                 while True:
                     block = src.read(CHUNK)
+
                     if not block:
                         break
+
                     out.write(block)
                     copied += len(block)
+
             if copied != size:
                 print(f"ОШИБКА: {part.name} скопировано {copied} из {size}")
                 return 1
+
             out.flush()
             part.unlink()
             print(f"склеено {part.name}: {size / 1e9:.2f} ГБ")
 
     final = DUMP.stat().st_size
     print(f"итог: {final} байт (ожидалось {TOTAL})")
+
     if final != TOTAL:
         print("ВНИМАНИЕ: размер не совпал — дамп может быть повреждён")
         return 1
+
     return 0
 
 

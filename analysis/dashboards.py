@@ -8,6 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
+from PIL import Image
 
 FIG = Path("reports/figures")
 FIG.mkdir(parents=True, exist_ok=True)
@@ -36,9 +37,11 @@ def fig_license_pie():
 def fig_training_curves():
     # кривые из логов train_cls.py (собираются tools/brands/build_histories.py)
     p = Path("data/metrics/histories.json")
+
     if not p.exists():
         plt.close()
         return
+
     data = json.loads(p.read_text(encoding="utf-8"))
     series = {
         "pretrain": "pretrain (product/logo)",
@@ -46,21 +49,28 @@ def fig_training_curves():
         "finetune_street": "finetune: только уличные",
     }
     plotted = False
+
     for key, label in series.items():
         rows = data.get(key) or []
+
         if not rows:
             continue
+
         hist = pd.DataFrame(rows)
         plt.plot(hist["epoch"], hist["val_top1"], marker="o", label=label)
         plotted = True
+
     p = Path("data/metrics/clip_baseline.json")
+
     if p.exists():
         clip = json.loads(p.read_text())["top1"]
         plt.axhline(clip, ls="--", label=f"CLIP zero-shot top-1={clip:.2f}")
         plotted = True
+
     if not plotted:
         plt.close()
         return
+
     plt.xlabel("эпоха")
     plt.ylabel("top-1 на валидации")
     plt.legend()
@@ -72,8 +82,10 @@ def fig_training_curves():
 
 def fig_spark_local_vs_cluster():
     p = Path("data/metrics/spark_times.json")
+
     if not p.exists():
         return
+
     times = json.loads(p.read_text())
     plt.figure(figsize=(5, 4))
     plt.bar(times.keys(), times.values(), color=["#c44e52", "#55a868"])
@@ -91,16 +103,21 @@ def fig_confusion_matrix():
     ради картинки тратит десятки минут.
     """
     p = Path("data/metrics/cls_finetune_v2_off.json")
+
     if not p.exists():
         p = Path("data/metrics/cls_finetune.json")
+
     if not p.exists():
         return
+
     data = json.loads(p.read_text(encoding="utf-8"))
     test = data.get("test") or {}
     cm = test.get("confusion_matrix") or data.get("confusion_matrix")
     labels = test.get("labels") or data.get("labels")
+
     if not cm or not labels:
         return
+
     df = pd.DataFrame(cm, index=labels, columns=labels)
     # 64 класса в один heatmap не читаются: оставляем 20 самых населённых
     top = df.sum(axis=1).sort_values(ascending=False).head(20).index
@@ -122,8 +139,10 @@ def fig_confusion_matrix():
 def fig_catalog_countries():
     """Бренды каталога по странам — показывает охват открытых данных."""
     p = Path("config/brands_catalog.csv")
+
     if not p.exists():
         return
+
     df = pd.read_csv(p)
     top = df["country"].value_counts().head(15)
     plt.figure(figsize=(9, 5))
@@ -138,8 +157,10 @@ def fig_catalog_countries():
 
 def fig_catalog_industries():
     p = Path("config/brands_catalog.csv")
+
     if not p.exists():
         return
+
     df = pd.read_csv(p)
     counts = df["industry"].value_counts()
     plt.figure(figsize=(8, 6))
@@ -160,22 +181,27 @@ def fig_image_sizes():
     это и есть фактическое разрешение финального датасета.
     """
     p = Path("data/curated/splits.parquet")
+
     if not p.exists():
         return
-    from PIL import Image
 
     df = pd.read_parquet(p)
+
     if df.empty:
         return
+
     dims = []
+
     for row in df.itertuples():
         try:
             with Image.open(row.file) as im:
                 dims.append((im.width, im.height, row.split))
         except Exception:
             continue
+
     if not dims:
         return
+
     dim_df = pd.DataFrame(dims, columns=["width", "height", "split"])
     plt.figure(figsize=(7, 5))
     sns.scatterplot(data=dim_df, x="width", y="height", hue="split", alpha=0.6)
@@ -190,11 +216,15 @@ def fig_image_sizes():
 def fig_brands_curated():
     """Сколько фото на бренд после OCR-гейта — против дисбаланса классов."""
     p = Path("data/curated/splits.parquet")
+
     if not p.exists():
         return
+
     df = pd.read_parquet(p)
+
     if df.empty or "brand" not in df.columns:
         return
+
     counts = df["brand"].value_counts().head(30)
     plt.figure(figsize=(10, 8))
     sns.barplot(x=counts.values, y=counts.index, color="#55a868")
@@ -209,8 +239,10 @@ def fig_brands_curated():
 def fig_etl_funnel():
     """Воронка ETL: сколько строк/файлов остаётся на каждом этапе."""
     p = Path("data/metrics/pipeline_funnel.json")
+
     if not p.exists():
         return
+
     steps = json.loads(p.read_text(encoding="utf-8"))
     # ключи JSON — английские; для подписей графика переводим в русский текст
     labels = {
@@ -230,8 +262,10 @@ def fig_etl_funnel():
     plt.xscale("log")
     plt.xlabel("строк/файлов (лог. шкала)")
     plt.title("Воронка обработки данных")
+
     for i, v in enumerate(values[::-1]):
         plt.text(v, i, f" {v:,}", va="center", fontsize=9)
+
     plt.tight_layout()
     plt.savefig(FIG / "etl_funnel.png", dpi=150)
     plt.close()
@@ -239,16 +273,23 @@ def fig_etl_funnel():
 
 def fig_license_by_industry():
     p = Path("data/curated/splits_v2.parquet")
+
     if not p.exists():
         p = Path("data/curated/splits.parquet")
+
     if not p.exists():
         return
+
     df = pd.read_parquet(p)
+
     if df.empty or not {"license", "industry"} <= set(df.columns):
         return
+
     ct = pd.crosstab(df["industry"], df["license"])
+
     if ct.empty:
         return
+
     ct.plot(kind="barh", stacked=True, figsize=(9, 6), colormap="tab10")
     plt.xlabel("фото")
     plt.title("Лицензии по отраслям")
@@ -260,8 +301,10 @@ def fig_license_by_industry():
 def fig_experiments_comparison():
     """Сравнение всех прогонов классификатора по top-1 на тесте."""
     p = Path("data/metrics/summary_results.json")
+
     if not p.exists():
         return
+
     data = json.loads(p.read_text(encoding="utf-8"))
     # clean-подмножество считается на другом (меньшем) тесте — в общее
     rows = [
@@ -277,6 +320,7 @@ def fig_experiments_comparison():
     plt.xlim(0, 1.0)
     plt.xlabel("top-1 на тестовой выборке")
     plt.title("Сравнение экспериментов классификатора")
+
     for bar, value in zip(bars, values):
         plt.text(
             value + 0.01,
@@ -285,6 +329,7 @@ def fig_experiments_comparison():
             va="center",
             fontsize=9,
         )
+
     plt.tight_layout()
     plt.savefig(FIG / "experiments_comparison.png", dpi=150)
     plt.close()
@@ -308,13 +353,16 @@ FIGURES = [
 
 if __name__ == "__main__":
     done = 0
+
     for fn in FIGURES:
         try:
             fn()
             done += 1
         except Exception as exc:
             print(f"пропуск {fn.__name__}: {type(exc).__name__}: {exc}")
+
     made = sorted(p.name for p in FIG.glob("*.png"))
     print(f"готово {done} графиков, PNG в {FIG}: {len(made)} файлов")
+
     for name in made:
         print("  ", name)

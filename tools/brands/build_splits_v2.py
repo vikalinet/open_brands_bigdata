@@ -25,6 +25,7 @@ def build(seed: int = 42) -> pd.DataFrame:
 
     shared = set(street["brand"]) & set(off["brand"])
     off = off[off["brand"].isin(shared)].copy().reset_index(drop=True)
+
     if off.empty:
         raise SystemExit("нет пересечения брендов между слоями")
 
@@ -40,13 +41,16 @@ def build(seed: int = 42) -> pd.DataFrame:
     off["phash_cluster"] = -1  # упаковки независимы, дедуп по pHash не нужен
 
     industry = {}
+
     if CATALOG.exists():
         cat = pd.read_csv(CATALOG)
         industry = dict(zip(cat["brand"], cat["industry"]))
+
     off["industry"] = off["brand"].map(industry).fillna("food")
 
     parts = []
     rng = np.random.default_rng(seed)
+
     for _, group in off.groupby("brand", sort=True):
         group = group.copy()
         order = rng.permutation(len(group))
@@ -61,6 +65,7 @@ def build(seed: int = 42) -> pd.DataFrame:
         parts.append(group)
 
     merged = pd.concat([street, *parts], ignore_index=True)
+
     return merged
 
 

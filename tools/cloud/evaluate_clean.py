@@ -37,6 +37,7 @@ class EvalDataset(Dataset):
         row = self.frame.iloc[i]
         path = IMAGES / row.industry / row.brand / (Path(row.file).stem + ".webp")
         img = Image.open(path).convert("RGB")
+
         return self.tf(img), self.idx[row.brand]
 
 
@@ -81,6 +82,7 @@ def main() -> None:
 
     clean_idx = torch.tensor([i for i, c in enumerate(classes) if c in clean])
     y_true, pred_all, top5_all = [], [], []
+
     with torch.no_grad():
         for x, y in dl:
             logits = model(x.to(device)).cpu()
@@ -108,17 +110,22 @@ def main() -> None:
     # потому что top-k по всем 64 классам не даёт argmax по подмножеству.
     correct_restricted = 0
     correct_restricted_top5 = 0
+
     with torch.no_grad():
         for x, y in dl:
             logits = model(x.to(device)).cpu()[:, clean_idx]
             pred = logits.argmax(1)
             pred5 = logits.topk(min(5, len(clean_idx)), dim=1).indices
+
             for k in range(len(y)):
                 if not classes[int(y[k])] in clean:
                     continue
+
                 true_pos = int((clean_idx == y[k]).nonzero()[0])
+
                 if int(pred[k]) == true_pos:
                     correct_restricted += 1
+
                 if true_pos in pred5[k].tolist():
                     correct_restricted_top5 += 1
 

@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
+import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -30,26 +32,30 @@ def _download_one(job) -> tuple[str, str | None]:
     и отвечает медленнее таймаута, поэтому _download_one из etl/06 без
     повторов здесь не годится: из 236 фото скачалось только 47.
     """
-    import re
-    import time
-
     session, out_root, code, brand, url = job
+
     if not url or not brand:
         return code, None
+
     out_dir = Path(out_root) / str(brand)
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"{re.sub(r'[^\w.-]', '_', str(code))}.jpg"
+
     if target.exists() and target.stat().st_size > 0:
         return code, str(target)
+
     for attempt in range(3):
         try:
             r = session.get(url, timeout=15)
+
             if r.status_code == 200 and r.content:
                 target.write_bytes(r.content)
                 return code, str(target)
         except requests.RequestException:
             pass
+
         time.sleep(1.0)
+
     return code, None
 
 
@@ -77,6 +83,7 @@ def main() -> int:
 
     print(f"скачано: {len(rows)} / {len(meta)}")
     print(f"метаданные: {OUT}")
+
     return 0 if rows else 1
 
 

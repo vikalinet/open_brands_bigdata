@@ -21,10 +21,12 @@ def main() -> None:
     bucket = settings["s3"]["bucket"]
 
     manifest = []
+
     for zone_key, local_dir in (("models", "models"), ("metrics", "data/metrics")):
         for path in Path(local_dir).rglob("*"):
             if not path.is_file():
                 continue
+
             rel = path.relative_to(local_dir).as_posix()
             key = f"{settings['s3']['zones'][zone_key]}/{rel}"
             client.upload_file(str(path), bucket, key)

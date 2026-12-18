@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,6 +63,7 @@ def fetch_part(part: Path, start: int, end: int) -> bool:
     subprocess.call(cmd)
     got = part.stat().st_size if part.exists() else 0
     print(f"  {part.name}: {got / 1e6:.0f} / {expected / 1e6:.0f} МБ", flush=True)
+
     return got >= expected
 
 
@@ -72,9 +74,11 @@ def main() -> int:
     parts = max(1, min(args.parts, MAX_PARALLEL))
 
     have = DUMP.stat().st_size if DUMP.exists() else 0
+
     if have >= TOTAL:
         print(f"дамп уже скачан: {have} байт")
         return 0
+
     rem = TOTAL - have
     step = rem // parts
     print(
@@ -84,14 +88,13 @@ def main() -> int:
     )
 
     ranges = []
+
     for i in range(parts):
         start = have + i * step
         end = TOTAL - 1 if i == parts - 1 else start + step - 1
         ranges.append((DUMP.parent / f"part_{i:02d}", start, end))
 
     # части качаются параллельно (не более MAX_PARALLEL — иначе 429)
-    import threading
-
     results: dict[str, bool] = {}
 
     def worker(item):
@@ -99,8 +102,10 @@ def main() -> int:
         results[part.name] = fetch_part(part, start, end)
 
     threads = [threading.Thread(target=worker, args=(r,)) for r in ranges]
+
     for th in threads:
         th.start()
+
     for th in threads:
         th.join()
 
@@ -120,6 +125,7 @@ def main() -> int:
 
     final = DUMP.stat().st_size
     print(f"готово: {final} байт (ожидалось {TOTAL})", flush=True)
+
     return 0 if final == TOTAL else 1
 
 

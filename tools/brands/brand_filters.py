@@ -15,6 +15,7 @@
 """
 
 import os
+import re
 
 BRANDS = {
     # ---------- телеком ----------
@@ -889,21 +890,23 @@ def dataset_dir(root=None):
     root = root or os.path.dirname(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     )
+
     for name in ("african_brands_ocr", "african_brands"):
         path = os.path.join(root, "data", name)
+
         if os.path.isdir(path):
             return path
+
     return os.path.join(root, "data", "african_brands_ocr")
 
 
 def is_relevant(brand, text, raw=None):
     """text — нормализованный (lower) title + описание + категории."""
-    import re
-
     if re.search(GLOBAL_DENY, text):
         return False
 
     rule = BRANDS.get(brand)
+
     if not rule:
         return True
 
@@ -913,23 +916,30 @@ def is_relevant(brand, text, raw=None):
 
     if not re.search(match, target, flags):
         return False
+
     if deny and re.search(deny, text):
         return False
+
     ctx = rule.get("context")
+
     if ctx and not re.search(ctx, text):
         return False
+
     return True
 
 
 def ocr_matches(brand, ocr_text):
     """True, если распознанный на картинке текст содержит название бренда."""
-    import re
-
     rule = BRANDS.get(brand)
+
     if not rule:
         return False
+
     pattern = rule.get("ocr")
+
     if not pattern:
         return False
+
     flags = 0 if rule.get("ocr_case") else re.IGNORECASE
+
     return bool(re.search(pattern, ocr_text or "", flags))

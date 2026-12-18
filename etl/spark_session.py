@@ -38,6 +38,7 @@ def get_spark(settings: dict, app_name: str = "brand-monitoring") -> SparkSessio
                 .config("spark.driver.bindAddress", "127.0.0.1")
                 .config("spark.master", "local")
             )
+
         os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
 
     # Windows: без HADOOP_HOME с winutils.exe любая запись Spark'ом падает
@@ -48,6 +49,7 @@ def get_spark(settings: dict, app_name: str = "brand-monitoring") -> SparkSessio
     # экспорта переменных.
     if os.name == "nt" and not os.environ.get("HADOOP_HOME"):
         local_hadoop = Path(__file__).resolve().parents[1] / "tools" / "hadoop"
+
         if (local_hadoop / "bin" / "winutils.exe").exists():
             os.environ["HADOOP_HOME"] = str(local_hadoop)
             os.environ["PATH"] = (
@@ -83,4 +85,5 @@ def get_spark(settings: dict, app_name: str = "brand-monitoring") -> SparkSessio
 
     spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
+
     return spark

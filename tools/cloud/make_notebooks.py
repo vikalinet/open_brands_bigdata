@@ -9,6 +9,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+try:
+    import black
+except ImportError:  # pragma: no cover
+    black = None
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "notebooks"
 
@@ -20,15 +25,12 @@ def md(text: str) -> dict:
 
 
 def code(text: str) -> dict:
-    try:
-        import black
-
+    if black is not None:
         try:
             text = black.format_str(text, mode=black.Mode())
         except Exception:
             pass  # ячейки с magics (!pip) black не парсит
-    except ImportError:
-        pass
+
     return {
         "cell_type": "code",
         "execution_count": None,
@@ -229,13 +231,14 @@ by_industry.show(truncate=False)"""),
                 "`--min-class-size 3`:\n"
                 "медиана 3 фото на класс, часть брендов представлена 1–2 кадрами."
             ),
-            code("""by_brand = (
+            code("""import numpy as np
+
+by_brand = (
     df.groupBy("brand").agg(F.count("*").alias("photos"))
       .orderBy(F.desc("photos"))
 )
 by_brand.show(10, truncate=False)
 
-import numpy as np
 counts = [r["photos"] for r in by_brand.collect()]
 print(f"брендов: {len(counts)}")
 print(f"медиана фото на бренд: {np.median(counts):.0f}")
@@ -533,6 +536,7 @@ def main() -> None:
         "03_train_gpu.ipynb": notebook_train(),
         "04_eval_report.ipynb": notebook_eval(),
     }
+
     for name, data in notebooks.items():
         path = OUT / name
         path.write_text(

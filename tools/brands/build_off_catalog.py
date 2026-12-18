@@ -37,6 +37,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+_BRAND_FILTERS_ERR = None
+try:
+    sys.path.insert(0, str(ROOT / "tools" / "brands"))
+    import brand_filters as bf
+except Exception as _exc:  # pragma: no cover
+    bf = None
+    _BRAND_FILTERS_ERR = _exc
+
 OUT_CSV = ROOT / "config" / "brands_catalog.csv"
 EXAMPLE_CSV = ROOT / "config" / "brands_catalog.example.csv"
 
@@ -644,23 +653,28 @@ _INDUSTRY_BY_HINT = {
 
 def _load_from_brand_filters() -> list[tuple[str, str, str, str, str]]:
     """Реальные бренды из tools/brands/brand_filters.py."""
-    sys.path.insert(0, str(ROOT / "tools" / "brands"))
-    try:
-        import brand_filters as bf  # noqa: WPS433
-    except Exception as exc:  # pragma: no cover
-        print(f"[warn] brand_filters.py не импортирован: {exc}", file=sys.stderr)
+    if bf is None:
+        print(
+            f"[warn] brand_filters.py не импортирован: {_BRAND_FILTERS_ERR}",
+            file=sys.stderr,
+        )
         return []
 
     out: list[tuple[str, str, str, str, str]] = []
+
     for name, spec in bf.BRANDS.items():
         if name.strip().lower() in _SYNTHETIC:
             continue
+
         aliases = (spec.get("match") or "").strip()
+
         if not aliases:
             continue
+
         deny = (spec.get("deny") or "").strip()
         country = _country_code(spec.get("country", ""))
         out.append((name, aliases, _industry_guess(name, aliases), country, deny))
+
     return out
 
 
@@ -718,9 +732,11 @@ def _country_code(value: str) -> str:
 
 def _industry_guess(name: str, aliases: str) -> str:
     blob = f"{name} {aliases}".lower()
+
     for hint, industry in _INDUSTRY_BY_HINT.items():
         if hint in blob:
             return industry
+
     return "brand"
 
 
@@ -738,8 +754,10 @@ def _norm_key(brand: str) -> str:
 def _clean_deny(deny: str) -> str:
     """Отсечь артефакты pandas: пустые ячейки читаются как 'nan'."""
     deny = (deny or "").strip()
+
     if _DENY_NAN.match(deny):
         return ""
+
     return deny
 
 
@@ -753,25 +771,33 @@ def build(dry_run: bool = False) -> int:
     ) -> None:
         brand = (brand or "").strip()
         aliases = (aliases or "").strip()
+
         if not brand or not aliases:
             return
+
         key = _norm_key(brand)
+
         if not key:
             return
+
         if key in seen:
             return  # дубликат: первый источник (курируемый список) главнее
+
         deny = _clean_deny(deny)
+
         try:
             re.compile(aliases)
         except re.error as exc:
             problems.append(f"{brand}: aliases_regex не компилируется ({exc})")
             return
+
         if deny:
             try:
                 re.compile(deny)
             except re.error as exc:
                 problems.append(f"{brand}: deny_regex не компилируется ({exc})")
                 return
+
         seen[key] = source
         rows.append(
             {
@@ -807,6 +833,7 @@ def build(dry_run: bool = False) -> int:
 
     by_country: dict[str, int] = {}
     by_industry: dict[str, int] = {}
+
     for row in rows:
         by_country[row["country"]] = by_country.get(row["country"], 0) + 1
         by_industry[row["industry"]] = by_industry.get(row["industry"], 0) + 1
@@ -824,8 +851,10 @@ def build(dry_run: bool = False) -> int:
             f"{k}={v}" for k, v in sorted(by_industry.items(), key=lambda x: -x[1])
         )
     )
+
     if problems:
         print(f"[warn] проблемных записей: {len(problems)}")
+
         for p in problems:
             print("  -", p)
 
@@ -834,6 +863,7 @@ def build(dry_run: bool = False) -> int:
         return len(rows)
 
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
+
     with OUT_CSV.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(
             fh,
@@ -848,7 +878,9 @@ def build(dry_run: bool = False) -> int:
         )
         writer.writeheader()
         writer.writerows(rows)
+
     print(f"Записано: {OUT_CSV}")
+
     return len(rows)
 
 

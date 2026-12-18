@@ -63,11 +63,14 @@ def ensure_bucket(s3, bucket: str) -> None:
     try:
         s3.head_bucket(Bucket=bucket)
         print(f"бакет {bucket} уже существует")
+
         return
     except ClientError as exc:
         code = exc.response.get("Error", {}).get("Code", "")
+
         if code not in {"404", "NoSuchBucket", "NotFound"}:
             raise
+
     s3.create_bucket(Bucket=bucket)
     print(f"бакет {bucket} создан")
 
@@ -78,32 +81,43 @@ def _needs_upload(s3, bucket: str, key: str, size: int) -> bool:
         head = s3.head_object(Bucket=bucket, Key=key)
     except ClientError:
         return True
+
     return int(head["ContentLength"]) != size
 
 
 def _iter_files() -> list[tuple[Path, str]]:
     jobs: list[tuple[Path, str]] = []
+
     for rel, prefix in PLAN:
         base = ROOT / rel
+
         if not base.exists():
             print(f"пропуск {rel}: нет такого пути")
             continue
+
         if base.is_file():
             jobs.append((base, f"{prefix}/{base.name}"))
             continue
+
         for path in sorted(base.rglob("*")):
             if not path.is_file():
                 continue
+
             rel_posix = path.relative_to(ROOT).as_posix()
+
             if rel_posix in SKIP_FILES or rel_posix.startswith(SKIP_PREFIXES):
                 continue
+
             # мусор, который незачем хранить в облаке
             if any(p in path.parts for p in {"__pycache__", ".ipynb_checkpoints"}):
                 continue
+
             if path.suffix.lower() in {".pyc", ".tmp", ".log"}:
                 continue
+
             key = f"{prefix}/{path.relative_to(base).as_posix()}"
             jobs.append((path, key))
+
     return jobs
 
 
@@ -124,14 +138,18 @@ def main() -> None:
         jobs = _iter_files()
         total = sum(p.stat().st_size for p, _ in jobs) / 1e6
         by_prefix: dict[str, list[int]] = {}
+
         for path, key in jobs:
             top = key.split("/")[0]
             acc = by_prefix.setdefault(top, [0, 0])
             acc[0] += 1
             acc[1] += path.stat().st_size
+
         print(f"план загрузки в {args.bucket}: {len(jobs)} файлов, " f"{total:.1f} МБ")
+
         for top, (cnt, size) in sorted(by_prefix.items()):
             print(f"  {top:<16} {cnt:>6} файлов  {size / 1e6:>8.1f} МБ")
+
         return
 
     for var in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
@@ -149,16 +167,19 @@ def main() -> None:
     # загружается заметно быстрее, чем последовательно.
     ok = skipped = 0
     total = len(jobs)
+
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {
             pool.submit(_upload_one, s3, args.bucket, path, key): key
             for path, key in jobs
         }
+
         for i, f in enumerate(as_completed(futures), 1):
             if f.result():
                 ok += 1
             else:
                 skipped += 1
+
             if i % 100 == 0 or i == total:
                 print(f"  {i}/{total}: загружено {ok}, пропущено {skipped}", flush=True)
 
@@ -171,9 +192,12 @@ def main() -> None:
 
 def _upload_one(s3, bucket: str, path: Path, key: str) -> bool:
     size = path.stat().st_size
+
     if not _needs_upload(s3, bucket, key, size):
         return False
+
     s3.upload_file(str(path), bucket, key)
+
     return True
 
 

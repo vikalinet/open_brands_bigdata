@@ -26,12 +26,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
+
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -72,16 +76,20 @@ def _curl(
         "-A",
         ua,
     ]
+
     if extra:
         cmd += extra
+
     cmd.append(url)
     proc = subprocess.run(cmd, capture_output=True)
+
     return proc.returncode, proc.stdout
 
 
 def _api_url(titles: list[str]) -> str:
     """URL батч-запроса imageinfo для пачки названий файлов."""
     joined = "|".join(titles)
+
     return (
         f"{API}?action=query&format=json&prop=imageinfo"
         f"&iiprop=extmetadata%7Curl%7Cuser&iiurlwidth=1024"
@@ -101,9 +109,11 @@ def _fetch_chunk(
     """
     titles = [f"File:{n}" for n in chunk]
     code, body = _curl(_api_url(titles), ua, timeout=45)
+
     if code != 0 or not body:
         print(f"  батч {len(chunk)}: ошибка сети")
         return
+
     try:
         data = json.loads(body)
     except json.JSONDecodeError:
@@ -113,18 +123,22 @@ def _fetch_chunk(
             _fetch_chunk(ua, chunk[mid:], cache, depth + 1)
         else:
             print(f"  батч {len(chunk)}: некорректный JSON (не делится)")
+
         return
+
     # MediaWiki нормализует имена: File:A_b.jpg -> File:A b.jpg,
     # поэтому ключом служит нормализованный title, а обратно
     # сопоставляем через блок "normalized"
     normalized = {
         p["to"]: p["from"] for p in data.get("query", {}).get("normalized", [])
     }
+
     for page in data.get("query", {}).get("pages", {}).values():
         title = page.get("title", "")
         orig = normalized.get(title, title)
         img_name = orig.replace("File:", "", 1)
         info = (page.get("imageinfo") or [None])[0]
+
         if info is not None:
             cache[img_name] = info
 
@@ -138,13 +152,16 @@ def fetch_metadata(
     """
     todo = [n for n in names if n not in cache]
     print(f"метаданные: нужно {len(todo)}, в кэше {len(names) - len(todo)}")
+
     for start in range(0, len(todo), BATCH):
         _fetch_chunk(ua, todo[start : start + BATCH], cache)
+
         if (start // BATCH) % 10 == 0:
             print(
                 f"  батчей обработано: {start // BATCH + 1}, " f"в кэше {len(cache)}",
                 flush=True,
             )
+
     return cache
 
 
@@ -152,11 +169,15 @@ def _download(url: str, out: Path, ua: str) -> bool:
     """Скачать файл; True если на диске непустой файл."""
     if out.exists() and out.stat().st_size > 0:
         return True
+
     code, _ = _curl(url, ua, extra=["-o", str(out)], timeout=90)
+
     if code != 0 or not out.exists() or out.stat().st_size == 0:
         if out.exists():
             out.unlink()
+
         return False
+
     return True
 
 
@@ -168,6 +189,7 @@ def process_one(args) -> dict:
     lic_raw = (ext.get("LicenseShortName", {}) or {}).get("value")
     lic = normalize_license(lic_raw)
     allowed, commercial_ok = license_allowed(lic, settings)
+
     if not allowed:
         return {
             "file": img_name,
@@ -182,6 +204,7 @@ def process_one(args) -> dict:
         }
 
     url = info.get("thumburl") or info.get("url")
+
     if not url:
         return {
             "file": img_name,
@@ -199,6 +222,7 @@ def process_one(args) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     safe_stem = re.sub(r"[^\w.\-]+", "_", img_name)
     out = out_dir / safe_stem
+
     if not _download(url, out, ua):
         return {
             "file": img_name,
@@ -213,6 +237,7 @@ def process_one(args) -> dict:
         }
 
     author = re.sub(r"<[^>]+>", "", str(ext.get("Artist", {}).get("value", "")))[:200]
+
     # iiprop=extmetadata|url|user не отдаёт исходные width/height, поэтому
     # по которой и качается файл: это фактический размер скачанного фото.
     return {
@@ -265,7 +290,6 @@ def main() -> None:
     args = ap.parse_args()
 
     settings = load_settings()
-    import pandas as pd
 
     cands = pd.read_parquet(CANDS)
 
@@ -286,6 +310,7 @@ def main() -> None:
     freq_cap = int(settings["collect"].get("max_name_matches", 5000))
     counts = cands["brand"].value_counts()
     noisy = set(counts[counts > freq_cap].index)
+
     if noisy:
         print(
             f"исключены общие слова (>{freq_cap} совпадений): "
@@ -297,25 +322,27 @@ def main() -> None:
         # Адаптивный добор. Проход OCR сильно различается по брендам:
         # всех, поэтому для сильных брендов файлов не хватает, а для слабых
         # скачивается мусор. Здесь cap_i = target / rate_i.
-        import json as _json
-        import math
-        from collections import Counter as _Counter
 
         rate: dict[str, float] = {}
-        tot: _Counter = _Counter()
-        good: _Counter = _Counter()
+        tot: Counter = Counter()
+        good: Counter = Counter()
+
         with open(args.rate_file, encoding="utf-8") as fh:
             for line in fh:
                 try:
-                    rec = _json.loads(line)
-                except _json.JSONDecodeError:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
                     continue
+
                 tot[rec["brand"]] += 1
+
                 if rec.get("ocr_ok"):
                     good[rec["brand"]] += 1
+
         for b, n in tot.items():
             if n >= 10:
                 rate[b] = good.get(b, 0) / n
+
         print(
             f"проход известен для {len(rate)} брендов; "
             f"медиана {sorted(rate.values())[len(rate) // 2] * 100:.1f}%"
@@ -324,24 +351,30 @@ def main() -> None:
         # уже лежит на диске — повторно не качаем и не считаем в cap
         have: dict[str, int] = {}
         on_disk: set[str] = set()
+
         if RAW.exists():
             for d in RAW.iterdir():
                 if d.is_dir():
                     files = [f.name for f in d.iterdir() if f.is_file()]
                     have[d.name] = len(files)
                     on_disk.update(files)
+
         # бренды без статистики или с нулевым проходом не добираем:
         # OCR уже показал, что имя файла там означает не бренд
         keep_rows = []
         skipped = 0
+
         for brand, grp in cands.groupby("brand", sort=False):
             r = rate.get(brand)
+
             if not r or r < args.min_rate:
                 skipped += 1
                 continue
+
             cap_i = min(args.cap_max, int(math.ceil(args.target_per_brand / r)))
             already = have.get(_safe_name(brand), 0)
             need = max(0, cap_i - already)
+
             if need:
                 # из первых cap_i отбрасываем уже скачанные, чтобы в списке
                 fresh = grp.head(cap_i)
@@ -350,8 +383,10 @@ def main() -> None:
                     .map(lambda n: re.sub(r"[^\w.\-]+", "_", n))
                     .isin(on_disk)
                 ]
+
                 if len(fresh):
                     keep_rows.append(fresh)
+
         cands = (
             pd.concat(keep_rows, ignore_index=True) if keep_rows else cands.iloc[0:0]
         )
@@ -363,18 +398,22 @@ def main() -> None:
         cands = cands.groupby("brand", group_keys=False).head(cap)
 
     max_total = int(settings["collect"].get("max_total_files", 0))
+
     if max_total and len(cands) > max_total:
         cands = cands.sample(n=max_total, random_state=42)
+
     print(f"к скачиванию: {len(cands)} файлов, " f"брендов: {cands['brand'].nunique()}")
 
     # --- фаза A: метаданные батчами ---
     cache: dict[str, dict] = {}
+
     if CACHE.exists():
         try:
             cache = json.loads(CACHE.read_text(encoding="utf-8"))
             print(f"кэш метаданных: {len(cache)} записей")
         except json.JSONDecodeError:
             cache = {}
+
     ua = settings["collect"]["user_agent"]
     cache = fetch_metadata(ua, cands["img_name"].tolist(), cache)
     CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
@@ -387,9 +426,11 @@ def main() -> None:
         (settings, r.img_name, r.brand, cache[r.img_name]) for r in known.itertuples()
     ]
     results: list[dict] = []
+
     with ThreadPoolExecutor(args.workers) as pool:
         for i, res in enumerate(pool.map(process_one, jobs), 1):
             results.append(res)
+
             if i % 500 == 0:
                 ok = sum(r["status"] == "ok" for r in results)
                 print(f"  скачано {i}/{len(jobs)}, ok {ok}", flush=True)

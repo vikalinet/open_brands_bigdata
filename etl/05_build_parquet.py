@@ -12,9 +12,21 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from etl.common import load_settings
+from etl.common import load_settings  # noqa: E402
+
+try:
+    import pyspark
+    from pyspark.sql import functions as F
+
+    from etl.spark_session import get_spark  # noqa: E402
+except Exception:  # Spark/JDK недоступны — используется pandas-fallback
+    pyspark = None
+    F = None
+    get_spark = None
 
 ROOT = Path(__file__).resolve().parents[1]
 SPLITS = ROOT / "data" / "curated" / "splits.parquet"
@@ -23,10 +35,6 @@ STATS = ROOT / "data" / "metrics" / "dataset_stats.csv"
 
 
 def _write_with_spark(settings) -> None:
-    from pyspark.sql import functions as F
-
-    from etl.spark_session import get_spark
-
     spark = get_spark(settings, "05-build-parquet")
     df = spark.read.parquet(str(SPLITS)).withColumn("domain", F.lit("street")).cache()
     (df.write.mode("overwrite").partitionBy("industry", "brand").parquet(str(OUT)))
@@ -39,19 +47,17 @@ def _write_with_spark(settings) -> None:
         .orderBy(F.desc("n"))
     )
     # поэтому собираем агрегат через collect() и пишем через pandas явно.
-    import pandas as pd
-
     rows = [r.asDict() for r in stats.collect()]
     STATS.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(STATS, index=False)
+
     for r in rows:
         print(r)
+
     spark.stop()
 
 
 def _write_with_pandas() -> None:
-    import pandas as pd
-
     df = pd.read_parquet(SPLITS)
     df["domain"] = "street"
     OUT.mkdir(parents=True, exist_ok=True)
@@ -74,8 +80,10 @@ def _write_with_pandas() -> None:
 
 def main() -> None:
     settings = load_settings()
+
     try:
-        import pyspark  # noqa: F401
+        if pyspark is None:
+            raise ImportError("pyspark недоступен")
 
         _write_with_spark(settings)
         print("05: записано через Spark")

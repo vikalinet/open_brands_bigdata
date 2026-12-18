@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+import timm
 import torch
 import torch.nn as nn
 from PIL import Image
@@ -42,6 +43,7 @@ class BrandDataset(Dataset):
         label_map: dict[str, int] | None = None,
     ):
         self.meta = meta.reset_index(drop=True)
+
         if label_map is None:
             self.classes = sorted(meta.brand.unique())
             self.label_map = {b: i for i, b in enumerate(self.classes)}
@@ -50,6 +52,7 @@ class BrandDataset(Dataset):
             # классов разъедутся и метрики будут бессмысленными
             self.label_map = label_map
             self.classes = sorted(label_map, key=label_map.get)
+
         if train:
             aug = [
                 transforms.RandomResizedCrop(img_size, scale=(0.7, 1.0)),
@@ -64,6 +67,7 @@ class BrandDataset(Dataset):
                 transforms.Resize(int(img_size * 1.14)),
                 transforms.CenterCrop(img_size),
             ]
+
         self.tf = transforms.Compose(
             aug
             + [
@@ -78,6 +82,7 @@ class BrandDataset(Dataset):
     def __getitem__(self, i):
         row = self.meta.iloc[i]
         img = Image.open(row.file).convert("RGB")
+
         return self.tf(img), self.label_map[row.brand]
 
 
@@ -90,6 +95,7 @@ def _read_manifest(path: Path) -> pd.DataFrame | None:
     if not path.exists():
         print(f"манифест отсутствует: {path}")
         return None
+
     try:
         return pd.read_parquet(path)
     except Exception as exc:
@@ -116,27 +122,39 @@ def load_manifest(stage: str, manifest: str | None = None) -> pd.DataFrame:
             ("synthetic", _read_manifest(Path("data/synthetic/meta.parquet"))),
         ]
         frames = []
+
         for coarse, df in parts:
             if df is None or df.empty:
                 continue
+
             df = df.copy()
+
             if "status" in df.columns:
                 df = df[df.status == "ok"]
+
             df["coarse"] = coarse
             frames.append(df)
+
         if not frames:
             raise SystemExit("нет манифестов для pretrain: прогнать etl/06 и synthesis")
+
         df = pd.concat(frames, ignore_index=True)
+
         if "file" not in df.columns:
             raise SystemExit("в pretrain-манифесте нет колонки file")
+
         exists = df["file"].map(lambda p: Path(str(p)).exists())
+
         if not exists.all():
             print(f"pretrain: пропущено {int((~exists).sum())} строк без файла")
             df = df[exists]
+
         # крупная задача: бренд заменяется источником, утечки целевых
         # брендов в этом случае быть не может
         df["brand"] = df["coarse"]
+
         return df
+
     return _read_manifest(Path(manifest or "data/curated/splits.parquet"))
 
 
@@ -156,14 +174,18 @@ def evaluate(
     """
     if df is None or df.empty:
         return {}
+
     known = df[df.brand.isin(label_map)]
+
     if known.empty:
         return {}
+
     ds = BrandDataset(known, img_size, train=False, label_map=label_map)
     dl = DataLoader(ds, batch_size=batch, shuffle=False, num_workers=0)
 
     model.eval()
     all_pred, all_true, all_top5 = [], [], []
+
     for x, y in dl:
         x = x.to(device)
         out = model(x)
@@ -185,6 +207,7 @@ def evaluate(
     # при n = 300, то есть 3 ошибки не попадали ни в одну клетку.
     labels = sorted(set(true.tolist()) | set(pred.tolist()))
     f1s = []
+
     for c in labels:
         tp = int(((pred == c) & (true == c)).sum())
         fp = int(((pred == c) & (true != c)).sum())
@@ -192,11 +215,13 @@ def evaluate(
         prec = tp / (tp + fp) if tp + fp else 0.0
         rec = tp / (tp + fn) if tp + fn else 0.0
         f1s.append(2 * prec * rec / (prec + rec) if prec + rec else 0.0)
+
     macro_f1 = float(sum(f1s) / len(f1s)) if f1s else 0.0
 
     # confusion matrix по всем классам, которые есть в true или в pred
     idx = {c: i for i, c in enumerate(labels)}
     cm = [[0] * len(labels) for _ in labels]
+
     for t, p in zip(true, pred):
         cm[idx[t]][idx[p]] += 1
 
@@ -235,6 +260,7 @@ def main() -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     full = load_manifest(args.stage, args.manifest)
+
     if full is None or full.empty:
         raise SystemExit("пустой манифест — нечего обучать")
 
@@ -250,6 +276,7 @@ def main() -> None:
         train_df = shuffled.iloc[: n - n_val].reset_index(drop=True)
         val_df = shuffled.iloc[n - n_val :].reset_index(drop=True)
         test_df = val_df
+
     if train_df.empty:
         raise SystemExit("нет строк со split=train")
 
@@ -267,6 +294,7 @@ def main() -> None:
             f"min-class-size={args.min_class_size}: отброшено "
             f"{dropped} классов, осталось {len(keep)}"
         )
+
     if train_df.empty:
         raise SystemExit("после фильтра по min-class-size не осталось классов")
 
@@ -298,8 +326,6 @@ def main() -> None:
         pin_memory=(device == "cuda"),
     )
 
-    import timm
-
     model = timm.create_model(
         settings["arch"], pretrained=True, num_classes=len(ds.classes)
     ).to(device)
@@ -313,8 +339,10 @@ def main() -> None:
     # Имя головы зависит от архитектуры: timm зовёт её head.fc у ConvNeXt
     # смена архитектуры ломает загрузку.
     HEAD_PREFIXES = ("head.", "classifier.")
+
     if args.stage == "finetune":
         prev = Path("models/cls/checkpoint_pretrain.pt")
+
         if prev.exists():
             state = torch.load(prev, map_location=device)
             state = {k: v for k, v in state.items() if not k.startswith(HEAD_PREFIXES)}
@@ -336,21 +364,26 @@ def main() -> None:
     scaler = torch.amp.GradScaler("cuda" if use_amp else "cpu", enabled=use_amp)
 
     history, t0 = [], time.time()
+
     for epoch in range(epochs):
         model.train()
         tot, correct, loss_sum = 0, 0, 0.0
+
         for x, y in dl:
             x, y = x.to(device), y.to(device)
             opt.zero_grad()
+
             with torch.amp.autocast("cuda" if use_amp else "cpu", enabled=use_amp):
                 out = model(x)
                 loss = criterion(out, y)
+
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
             loss_sum += loss.item() * len(y)
             correct += (out.argmax(1) == y).sum().item()
             tot += len(y)
+
         sched.step()
         rec = {
             "epoch": epoch + 1,
@@ -358,6 +391,7 @@ def main() -> None:
             "train_top1": round(correct / tot, 4),
             "elapsed_s": round(time.time() - t0, 1),
         }
+
         # валидация каждую эпоху: без неё не видно переобучения на long-tail
         if val_df is not None and not val_df.empty:
             v = evaluate(
@@ -371,11 +405,13 @@ def main() -> None:
             rec["val_top1"] = v.get("top1")
             rec["val_top5"] = v.get("top5")
             rec["val_macro_f1"] = v.get("macro_f1")
+
         history.append(rec)
         print(rec, flush=True)
 
     Path("models/cls").mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), f"models/cls/checkpoint_{args.stage}.pt")
+
     # encoding="utf-8" обязателен: имена брендов латиницей, но в метаданных
     # бывают не-ascii, а на Windows open() по умолчанию берёт cp1251
     with open("models/cls/classes.json", "w", encoding="utf-8") as fh:
@@ -407,8 +443,10 @@ def main() -> None:
         "test": test_metrics,
         "train_seconds": round(time.time() - t0, 1),
     }
+
     with open(f"data/metrics/cls_{args.stage}.json", "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=2, ensure_ascii=False)
+
     print(
         f"\nИТОГ {args.stage}: test top1={test_metrics.get('top1')}, "
         f"top5={test_metrics.get('top5')}, "

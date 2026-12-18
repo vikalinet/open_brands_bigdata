@@ -11,6 +11,7 @@ import os
 import re
 from pathlib import Path
 
+import boto3
 import pandas as pd
 import yaml
 
@@ -24,22 +25,24 @@ def load_settings() -> dict:
 
 def load_brands_catalog() -> pd.DataFrame:
     path = ROOT / "config" / "brands_catalog.csv"
+
     if not path.exists():
         path = ROOT / "config" / "brands_catalog.example.csv"
+
     return pd.read_csv(path)
 
 
 def zone(settings: dict, key: str) -> str:
     """Путь зоны данных: локально или в Object Storage."""
     name = settings["s3"]["zones"][key]
+
     if os.environ.get("BM_STORAGE", "local") == "s3":
         return f"s3://{settings['s3']['bucket']}/{name}"
+
     return str(ROOT / "data" / name)
 
 
 def s3_client(settings: dict):
-    import boto3
-
     return boto3.client(
         "s3",
         endpoint_url=settings["s3"]["endpoint"],
@@ -59,6 +62,7 @@ def normalize_license(raw: str | None) -> str:
     """
     if not raw:
         return "unknown"
+
     s = raw.strip().lower()
     s = s.replace("creative commons", "cc").replace("public domain", "pd")
     s = s.replace(" ", "")
@@ -74,13 +78,17 @@ def normalize_license(raw: str | None) -> str:
         "pdm": "pdm",
         "pd-old-70": "pd",
     }
+
     if s in aliases:
         return aliases[s]
+
     # отбрасываем версию только когда она явно отделена от букв
     # (ccby4.0 -> ccby, ccby-sa4.0 -> ccby-sa), но НЕ трогаем cc0/pd:
     m = re.match(r"^(.*[a-z\-])(\d+(?:\.\d+)*)$", s)
+
     if m and len(m.group(1)) >= 4:
         s = m.group(1)
+
     return s or "unknown"
 
 
@@ -92,4 +100,5 @@ def license_allowed(license_norm: str, settings: dict) -> tuple[bool, bool]:
     )
     ok = license_norm in {normalize_license(a) for a in allowed}
     commercial = license_norm in {normalize_license(a) for a in pol["commercial_ok"]}
+
     return ok, commercial

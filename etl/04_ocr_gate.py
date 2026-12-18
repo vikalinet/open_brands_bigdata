@@ -10,7 +10,11 @@ import json
 import os
 import re
 import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+
+from rapidocr_onnxruntime import RapidOCR
 
 import imagehash
 import numpy as np
@@ -43,11 +47,14 @@ def brand_seen_on_image(ocr_result, brand_patterns: list[str], min_h: int) -> bo
     """
     for item in ocr_result:
         box, text = item[0], item[1]
+
         if box_height(box) < min_h:
             continue
+
         for pat in brand_patterns:
             if re.search(pat, str(text), re.IGNORECASE):
                 return True
+
     return False
 
 
@@ -68,8 +75,10 @@ def _hash_int(h) -> int:
     вручную. Расстояние (Hamming) считается через ImageHash.__sub__.
     """
     v = 0
+
     for bit in h.hash.flatten():
         v = (v << 1) | int(bool(bit))
+
     return v
 
 
@@ -79,20 +88,26 @@ def phash_cluster(images: pd.DataFrame, threshold: int) -> pd.Series:
     Прототип: попарное сравнение ок; для 10⁴+ фото — LSH/сортировка по хешу.
     """
     hashes = {}
+
     for row in images.itertuples():
         try:
             hashes[row.file] = imagehash.phash(Image.open(row.file))
         except Exception:
             continue
+
     # Бакетирование по старшим 16 битам: сравниваем только внутри бакета и
     # с соседними, иначе при 10⁴+ фото попарное O(n²) не считается.
     buckets: dict[int, list[str]] = {}
+
     for f, h in hashes.items():
         buckets.setdefault(_hash_int(h) >> 48, []).append(f)
+
     cluster: dict[str, int] = {}
     cid = 0
+
     for key in sorted(buckets):
         cands = buckets[key] + buckets.get(key - 1, []) + buckets.get(key + 1, [])
+
         for f in buckets[key]:
             placed = next(
                 (
@@ -102,10 +117,13 @@ def phash_cluster(images: pd.DataFrame, threshold: int) -> pd.Series:
                 ),
                 None,
             )
+
             if placed is None:
                 cid += 1
                 placed = cid
+
             cluster[f] = placed
+
     return pd.Series(cluster, name="phash_cluster")
 
 
@@ -125,8 +143,6 @@ def _worker_init(patterns: dict[str, list[str]], min_h: int, max_side: int) -> N
     процессы не конкурировали за ядра.
     """
     global _OCR, _PATTERNS, _MIN_H, _MAX_SIDE
-    from rapidocr_onnxruntime import RapidOCR
-
     _OCR = RapidOCR(intra_op_num_threads=1)
     _PATTERNS = patterns
     _MIN_H = min_h
@@ -142,14 +158,17 @@ def _ocr_image(file: str):
     im = Image.open(file).convert("RGB")
     im.thumbnail((_MAX_SIDE, _MAX_SIDE), Image.LANCZOS)
     result, _ = _OCR(np.array(im))
+
     return result
 
 
 def _check_one(item) -> dict | None:
     """OCR одного файла; None если бренд не найден или фото отброшено."""
     file, brand = item
+
     try:
         result = _ocr_image(file)
+
         if not brand_seen_on_image(result or [], _PATTERNS.get(brand, [brand]), _MIN_H):
             reason = "no_text" if not result else "no_match"
             return {"file": file, "brand": brand, "ocr_ok": False, "reason": reason}
@@ -160,6 +179,7 @@ def _check_one(item) -> dict | None:
             "ocr_ok": False,
             "reason": f"error:{type(exc).__name__}",
         }
+
     return {"file": file, "brand": brand, "ocr_ok": True, "reason": "ok"}
 
 
@@ -173,13 +193,16 @@ def main() -> None:
 
     # алиасы в каталоге — готовый регекс, резать по "|" нельзя
     patterns: dict[str, list[str]] = {}
+
     for brand in meta["brand"].unique():
         pats = [re.escape(brand)]
         raw_alias = (
             catalog.loc[brand, "aliases_regex"] if brand in catalog.index else ""
         )
+
         if isinstance(raw_alias, str) and raw_alias.strip():
             pats.append(raw_alias)
+
         patterns[brand] = pats
 
     items = list(zip(meta["file"], meta["brand"]))
@@ -189,6 +212,7 @@ def main() -> None:
     # означать пересчёт с нуля. Каждый результат дописывается в JSONL,
     # при перезапуске готовые файлы пропускаются.
     done: dict[str, dict] = {}
+
     if OCR_CACHE.exists():
         with OCR_CACHE.open(encoding="utf-8") as fh:
             for line in fh:
@@ -197,6 +221,7 @@ def main() -> None:
                     done[rec["file"]] = rec
                 except json.JSONDecodeError:
                     continue
+
         print(f"чекпоинт: {len(done)} файлов уже обработано")
 
     todo = [it for it in items if it[0] not in done]
@@ -208,7 +233,6 @@ def main() -> None:
     workers = int(settings["ocr"].get("workers", 0)) or max(
         1, min(6, (os.cpu_count() or 2) // 2)
     )
-    from concurrent.futures import ProcessPoolExecutor
 
     def _flush(batch: list[dict]) -> None:
         with OCR_CACHE.open("a", encoding="utf-8") as fh:
@@ -221,25 +245,29 @@ def main() -> None:
         initargs=(patterns, min_h, max_side),
     ) as pool:
         buf: list[dict] = []
+
         for i, res in enumerate(pool.map(_check_one, todo, chunksize=8), 1):
             if res:
                 done[res["file"]] = res
                 buf.append(res)
+
             if len(buf) >= 200:
                 _flush(buf)
                 buf.clear()
+
             if i % 200 == 0:
                 n_ok = sum(1 for r in done.values() if r["ocr_ok"])
                 print(
                     f"  обработано {len(done)}/{len(items)}, прошло {n_ok}", flush=True
                 )
+
         _flush(buf)
 
     kept = [r for r in done.values() if r["ocr_ok"]]
+
     if not kept:
         print("OCR-гейт: ни одно фото не прошло — проверьте ENRICHED и порог OCR")
         return
-    from collections import Counter
 
     reasons = Counter(r["reason"] for r in done.values() if not r["ocr_ok"])
     print(f"причины отсева: {dict(reasons.most_common())}", flush=True)
@@ -252,9 +280,11 @@ def main() -> None:
     # phash/раскладка падают на Image.open. Отбрасываем такие строки, иначе
     # готовый результат теряется из-за одного отсутствующего файла.
     missing = [f for f in kept["file"] if not Path(f).exists()]
+
     if missing:
         print(f"пропущено {len(missing)} файлов, отсутствующих на диске", flush=True)
         kept = kept[kept["file"].map(lambda f: Path(f).exists())]
+
     # industry нужна стадии 05 для партиционирования metadata.parquet
     kept["industry"] = kept["brand"].map(catalog["industry"]).fillna("unknown")
     # phash_cluster возвращает Series с индексом = путь к файлу, поэтому
@@ -285,6 +315,7 @@ def main() -> None:
         industry = row.industry
         out = CURATED / "images" / _safe_name(industry) / _safe_name(row.brand)
         out.mkdir(parents=True, exist_ok=True)
+
         try:
             Image.open(row.file).convert("RGB").save(
                 out / (Path(row.file).stem + ".webp"), "WEBP", quality=85
@@ -294,6 +325,7 @@ def main() -> None:
                 f"  не сконвертирован {Path(row.file).name}: " f"{type(exc).__name__}",
                 flush=True,
             )
+
     print(
         f"кураторный датасет: {len(kept)} фото, "
         f"{kept.brand.nunique()} брендов; сплиты: "

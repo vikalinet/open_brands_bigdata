@@ -26,6 +26,7 @@ CAND_OUT = ROOT / "data" / "staged" / "candidates_meta"
 def wait_for_dump(timeout_min: int = 300) -> bool:
     """Ждём, пока дамп достигнет полного размера (EXPECTED байт)."""
     deadline = time.time() + timeout_min * 60
+
     while time.time() < deadline:
         if DUMP.exists():
             size = DUMP.stat().st_size
@@ -34,11 +35,15 @@ def wait_for_dump(timeout_min: int = 300) -> bool:
                 f"({size / EXPECTED * 100:.1f}%)",
                 flush=True,
             )
+
             if size >= EXPECTED:
                 print("дамп скачан полностью", flush=True)
                 return True
+
         time.sleep(30)
+
     print("таймаут ожидания дампа", flush=True)
+
     return DUMP.exists() and DUMP.stat().st_size >= EXPECTED
 
 
@@ -46,12 +51,15 @@ def run(cmd: list[str], log_name: str) -> int:
     print(f"\n=== {log_name} ===", flush=True)
     print(" ".join(cmd), flush=True)
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+
     # HADOOP_HOME подхватывается spark_session.py автоматически
     with (ROOT / "data" / f"{log_name}.log").open("w", encoding="utf-8") as fh:
         code = subprocess.call(
             cmd, cwd=str(ROOT), env=env, stdout=fh, stderr=subprocess.STDOUT
         )
+
     print(f"{log_name}: exit={code}", flush=True)
+
     return code
 
 
@@ -75,6 +83,7 @@ def main() -> None:
         [py, "etl/01_parse_commons_dump.py", "--out", str(PARSE_OUT)],
         "etl01_parse_full",
     )
+
     if code != 0:
         return code
 
@@ -90,11 +99,13 @@ def main() -> None:
             ],
             "etl02_filter",
         )
+
         if code != 0:
             return code
 
     print("\nуличный слой: стадии 01-02 завершены", flush=True)
     print("далее вручную: 03 (лицензии+скачивание) и 04 (OCR-гейт)", flush=True)
+
     return 0
 
 

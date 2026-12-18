@@ -37,7 +37,12 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from etl.common import license_allowed, load_settings, normalize_license
+from etl.common import (
+    license_allowed,
+    load_brands_catalog,
+    load_settings,
+    normalize_license,
+)
 
 SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
@@ -69,6 +74,7 @@ def build_query(
     поэтому регионы и страны задаются обычными тройными паттернами."""
     if region_qid:
         filters = f"?item wdt:P495 ?country .\n" f"  ?country wdt:P30 wd:{region_qid} ."
+
         if country_qids:
             inside = ", ".join(f"wd:{q}" for q in country_qids)
             filters += f"\n  FILTER(?country IN ({inside}))"
@@ -80,6 +86,7 @@ def build_query(
         )
     else:
         filters = "OPTIONAL { ?item wdt:P495 ?country . }"
+
     return QUERY_TEMPLATE.format(filters=filters, limit=limit)
 
 
@@ -91,6 +98,7 @@ def run_sparql(query: str, session: requests.Session) -> list[dict]:
         timeout=180,
     )
     r.raise_for_status()
+
     return r.json()["results"]["bindings"]
 
 
@@ -111,17 +119,22 @@ def commons_imageinfo(
         "iiurlwidth": str(thumb_width),
         "titles": f"File:{title}",
     }
+
     for attempt in range(3):
         try:
             r = session.get(COMMONS_API, params=params, timeout=20)
+
             if r.status_code == 429:
                 time.sleep(int(r.headers.get("retry-after", 10)))
                 continue
+
             pages = r.json()["query"]["pages"]
             infos = next(iter(pages.values())).get("imageinfo")
+
             return infos[0] if infos else None
         except (requests.RequestException, ValueError):
             time.sleep(2**attempt)
+
     return None
 
 
@@ -140,19 +153,24 @@ def process_region(
     throttle: float,
 ) -> list[dict]:
     rows: list[dict] = []
+
     for b in bindings:
         label = b.get("itemLabel", {}).get("value", "").strip()
+
         if not label or label.startswith("Q"):
             continue
+
         if catalog and label.lower() not in catalog:
             continue
 
         title = filename_from_uri(b["logo"]["value"])
+
         if Path(title).suffix.lower() not in (".svg", ".png", ".jpg", ".jpeg"):
             continue
 
         time.sleep(throttle)
         info = commons_imageinfo(session, title, thumb_width)
+
         if not info:
             rows.append(
                 {
@@ -167,6 +185,7 @@ def process_region(
         ext = info.get("extmetadata") or {}
         lic = normalize_license((ext.get("LicenseShortName", {}) or {}).get("value"))
         allowed, commercial_ok = license_allowed(lic, settings)
+
         if not allowed:
             rows.append(
                 {
@@ -180,6 +199,7 @@ def process_region(
             continue
 
         url = info.get("thumburl") or info.get("url")
+
         try:
             r = session.get(url, timeout=60)
             r.raise_for_status()
@@ -217,6 +237,7 @@ def process_region(
                 "status": "ok",
             }
         )
+
     return rows
 
 
@@ -263,17 +284,18 @@ def main() -> None:
             else [r.strip().lower() for r in args.regions.split(",")]
         )
         unknown = [r for r in wanted if r not in CONTINENTS]
+
         if unknown:
             raise SystemExit(
                 f"неизвестные регионы: {unknown}; "
                 f"доступны: {list(CONTINENTS)} + all"
             )
+
         regions = {r: (CONTINENTS[r], None) for r in wanted}
 
     catalog: set[str] | None = None
-    if args.brand_catalog:
-        from etl.common import load_brands_catalog
 
+    if args.brand_catalog:
         catalog = {b.lower() for b in load_brands_catalog()["brand"]}
 
     out_root = Path(args.out_dir)
@@ -282,11 +304,13 @@ def main() -> None:
     for region, (region_qid, country_qids) in regions.items():
         query = build_query(region_qid, country_qids, args.per_region_limit)
         print(f"[{region}] SPARQL-запрос (лимит {args.per_region_limit})...")
+
         try:
             bindings = run_sparql(query, session)
         except requests.RequestException as e:
             print(f"[{region}] SPARQL не удался: {e}")
             continue
+
         print(f"[{region}] организаций с логотипом: {len(bindings)}")
         rows = process_region(
             region,
@@ -304,10 +328,12 @@ def main() -> None:
 
     df = pd.DataFrame(all_rows)
     out_root.mkdir(parents=True, exist_ok=True)
+
     try:
         df.to_parquet(out_root / "meta.parquet", index=False)
     except Exception as e:
         print(f"pyarrow недоступен ({type(e).__name__}) — сохранён только CSV")
+
     df.to_csv(out_root / "meta.csv", index=False)
 
     if len(df):
