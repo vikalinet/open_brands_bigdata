@@ -3,6 +3,7 @@
 Пункт критерия «обработка данных»: конфигурация Parquet+ZSTD и партиций
 задаётся централизованно здесь.
 """
+
 from __future__ import annotations
 
 import os
@@ -33,10 +34,11 @@ def get_spark(settings: dict, app_name: str = "brand-monitoring") -> SparkSessio
         # битым биндингом драйвера. На Linux это не нужно и лишь режет
         # скорость (4 ядра -> 1), поэтому там оставляем master как задан.
         if os.name == "nt":
-            builder = (builder
-                       .config("spark.driver.host", "127.0.0.1")
-                       .config("spark.driver.bindAddress", "127.0.0.1")
-                       .config("spark.master", "local"))
+            builder = (
+                builder.config("spark.driver.host", "127.0.0.1")
+                .config("spark.driver.bindAddress", "127.0.0.1")
+                .config("spark.master", "local")
+            )
         os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
 
     # Windows: без HADOOP_HOME с winutils.exe любая запись Spark'ом падает
@@ -65,10 +67,12 @@ def get_spark(settings: dict, app_name: str = "brand-monitoring") -> SparkSessio
 
     # Доступ к Object Storage через коннектор hadoop-aws (для Dataproc уже
     # настроен в кластере; для local mode тянем пакеты).
-    if os.environ.get("BM_STORAGE") == "s3" and os.environ.get("BM_SPARK_LOCAL_S3") == "1":
+    if (
+        os.environ.get("BM_STORAGE") == "s3"
+        and os.environ.get("BM_SPARK_LOCAL_S3") == "1"
+    ):
         builder = (
-            builder
-            .config(
+            builder.config(
                 "spark.jars.packages",
                 "org.apache.hadoop:hadoop-aws:3.3.4,"
                 "com.amazonaws:aws-java-sdk-bundle:1.12.262",

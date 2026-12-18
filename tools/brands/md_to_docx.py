@@ -98,7 +98,9 @@ def add_code_block(doc, lines):
 
 def add_image(doc, alt, rel_path, base_dir):
     """Вставляет картинку по центру (ширина 6,2") и подпись из alt."""
-    img_path = (base_dir / rel_path).resolve() if not os.path.isabs(rel_path) else rel_path
+    img_path = (
+        (base_dir / rel_path).resolve() if not os.path.isabs(rel_path) else rel_path
+    )
     if not os.path.exists(img_path):
         para = doc.add_paragraph()
         add_runs(para, f"[нет файла: {rel_path}]")

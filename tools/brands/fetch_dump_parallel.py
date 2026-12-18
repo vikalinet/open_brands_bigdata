@@ -15,12 +15,12 @@ dumps.wikimedia.org отдаёт **429 Too Many Requests** при >3 однов�
 Запуск:
     python tools/brands/fetch_dump_parallel.py
 """
+
 from __future__ import annotations
 
 import argparse
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,8 +28,10 @@ DUMP = ROOT / "data" / "raw" / "commons_dump" / "commonswiki-latest-image.sql.gz
 # Основной dumps.wikimedia.org после серии запросов отвечает 429 и рвёт
 # TLS-соединение (curl exit 35); зеркало your.org отдаёт тот же файл
 # (Content-Length 18 921 390 341) и поддерживает Range (206).
-URL = ("https://dumps.wikimedia.your.org/commonswiki/latest/"
-       "commonswiki-latest-image.sql.gz")
+URL = (
+    "https://dumps.wikimedia.your.org/commonswiki/latest/"
+    "commonswiki-latest-image.sql.gz"
+)
 TOTAL = 18_921_390_341  # Content-Length дампа
 MAX_PARALLEL = 3
 
@@ -41,9 +43,22 @@ def fetch_part(part: Path, start: int, end: int) -> bool:
     соединениях и обрывает часть запросов; curl сам повторит.
     """
     expected = end - start + 1
-    cmd = ["curl", "-s", "--retry", "10", "--retry-delay", "10",
-           "--retry-all-errors", "--max-time", "7200",
-           "-r", f"{start}-{end}", "-o", str(part), URL]
+    cmd = [
+        "curl",
+        "-s",
+        "--retry",
+        "10",
+        "--retry-delay",
+        "10",
+        "--retry-all-errors",
+        "--max-time",
+        "7200",
+        "-r",
+        f"{start}-{end}",
+        "-o",
+        str(part),
+        URL,
+    ]
     subprocess.call(cmd)
     got = part.stat().st_size if part.exists() else 0
     print(f"  {part.name}: {got / 1e6:.0f} / {expected / 1e6:.0f} МБ", flush=True)
@@ -62,8 +77,11 @@ def main() -> int:
         return 0
     rem = TOTAL - have
     step = rem // parts
-    print(f"есть {have / 1e9:.2f} ГБ из {TOTAL / 1e9:.2f} ГБ, "
-          f"остаток {rem / 1e9:.2f} ГБ -> {parts} частей", flush=True)
+    print(
+        f"есть {have / 1e9:.2f} ГБ из {TOTAL / 1e9:.2f} ГБ, "
+        f"остаток {rem / 1e9:.2f} ГБ -> {parts} частей",
+        flush=True,
+    )
 
     ranges = []
     for i in range(parts):
@@ -73,6 +91,7 @@ def main() -> int:
 
     # части качаются параллельно (не более MAX_PARALLEL — иначе 429)
     import threading
+
     results: dict[str, bool] = {}
 
     def worker(item):
@@ -86,8 +105,11 @@ def main() -> int:
         th.join()
 
     if not all(results.values()):
-        print("есть недокачанные части:",
-              [k for k, v in results.items() if not v], flush=True)
+        print(
+            "есть недокачанные части:",
+            [k for k, v in results.items() if not v],
+            flush=True,
+        )
         return 1
 
     with DUMP.open("ab") as out:

@@ -3,6 +3,7 @@
 Загружает models/ и metrics/ в бакет по зонам models/ и metrics/,
 формирует manifest.json со списком и размерами файлов.
 """
+
 from __future__ import annotations
 
 import json
@@ -24,14 +25,17 @@ def main() -> None:
         for path in Path(local_dir).rglob("*"):
             if not path.is_file():
                 continue
-            key = f"{settings['s3']['zones'][zone_key]}/{path.relative_to(local_dir).as_posix()}"
+            rel = path.relative_to(local_dir).as_posix()
+            key = f"{settings['s3']['zones'][zone_key]}/{rel}"
             client.upload_file(str(path), bucket, key)
             manifest.append({"key": key, "size": path.stat().st_size})
             print(f"uploaded s3://{bucket}/{key}")
 
-    client.put_object(Bucket=bucket,
-                      Key=f"{settings['s3']['zones']['models']}/manifest.json",
-                      Body=json.dumps(manifest, indent=2).encode())
+    client.put_object(
+        Bucket=bucket,
+        Key=f"{settings['s3']['zones']['models']}/manifest.json",
+        Body=json.dumps(manifest, indent=2).encode(),
+    )
     print(f"итого файлов: {len(manifest)}")
 
 

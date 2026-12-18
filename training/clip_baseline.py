@@ -10,6 +10,7 @@
 считается на том же подмножестве. Иначе у CLIP 124 класса, у модели 64,
 и цифры несопоставимы.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,22 +32,34 @@ PROMPT = "a photo featuring the {} logo or brand sign"
 @torch.no_grad()
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--min-class-size", type=int, default=3,
-                    help="тот же порог, что у train_cls: считать на тех же "
-                         "классах, иначе baseline несопоставим с моделью")
-    ap.add_argument("--max-images", type=int, default=0,
-                    help="ограничить число тестовых фото (0 = все)")
-    ap.add_argument("--manifest", default=None,
-                    help="путь к манифесту сплитов "
-                         "(по умолчанию data/curated/splits.parquet)")
+    ap.add_argument(
+        "--min-class-size",
+        type=int,
+        default=3,
+        help="тот же порог, что у train_cls: считать на тех же "
+        "классах, иначе baseline несопоставим с моделью",
+    )
+    ap.add_argument(
+        "--max-images",
+        type=int,
+        default=0,
+        help="ограничить число тестовых фото (0 = все)",
+    )
+    ap.add_argument(
+        "--manifest",
+        default=None,
+        help="путь к манифесту сплитов " "(по умолчанию data/curated/splits.parquet)",
+    )
     args = ap.parse_args()
 
     settings = load_settings()["models"]["clip"]
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     import open_clip
+
     model, _, preprocess = open_clip.create_model_and_transforms(
-        settings["arch"], pretrained="openai")
+        settings["arch"], pretrained="openai"
+    )
     tokenizer = open_clip.get_tokenizer(settings["arch"])
     model = model.to(device).eval()
 
@@ -65,8 +78,9 @@ def main() -> None:
         raise SystemExit("в тестовом сплите нет строк")
 
     brands = sorted(test.brand.unique())
-    print(f"CLIP zero-shot: {len(test)} фото, {len(brands)} классов, "
-          f"device {device}")
+    print(
+        f"CLIP zero-shot: {len(test)} фото, {len(brands)} классов, " f"device {device}"
+    )
 
     prompts = [PROMPT.format(b) for b in brands]
     ptext = tokenizer(prompts).to(device)

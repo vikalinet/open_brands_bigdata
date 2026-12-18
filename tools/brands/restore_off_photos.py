@@ -12,9 +12,9 @@
 Запуск:
     python tools/brands/restore_off_photos.py
 """
+
 from __future__ import annotations
 
-import importlib.util
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -71,14 +71,16 @@ def main() -> int:
 
     session = requests.Session()
     session.headers["User-Agent"] = settings["collect"]["user_agent"]
-    jobs = [(session, RAW_OFF, r.code, r.brand, r.image_url)
-            for r in meta.itertuples()]
+    jobs = [(session, RAW_OFF, r.code, r.brand, r.image_url) for r in meta.itertuples()]
 
     with ThreadPoolExecutor(12) as pool:
         results = dict(pool.map(_download_one, jobs))
 
-    rows = [{"code": r.code, "brand": r.brand, "file": results[r.code]}
-            for r in meta.itertuples() if results.get(r.code)]
+    rows = [
+        {"code": r.code, "brand": r.brand, "file": results[r.code]}
+        for r in meta.itertuples()
+        if results.get(r.code)
+    ]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_parquet(OUT, index=False)
 

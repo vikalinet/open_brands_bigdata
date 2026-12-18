@@ -1,0 +1,9 @@
+[flake8]
+max-line-length = 88
+extend-ignore = E203, W503
+exclude = .git,__pycache__,notes,data,dist,.venv,sources
+per-file-ignores =
+    etl/*.py: E402
+    synthesis/*.py: E402
+    training/*.py: E402
+    tools/brands/restore_off_photos.py: E402

@@ -7,6 +7,7 @@
 Запуск:
     python tools/cloud/make_notebooks.py
 """
+
 from __future__ import annotations
 
 import json
@@ -23,6 +24,15 @@ def md(text: str) -> dict:
 
 
 def code(text: str) -> dict:
+    try:
+        import black
+
+        try:
+            text = black.format_str(text, mode=black.Mode())
+        except Exception:
+            pass  # ячейки с magics (!pip) black не парсит
+    except ImportError:
+        pass
     return {
         "cell_type": "code",
         "execution_count": None,
@@ -48,7 +58,7 @@ def nb(cells: list[dict]) -> dict:
     }
 
 
-CONNECT = f'''import os
+CONNECT = f"""import os
 import boto3
 from botocore.config import Config
 
@@ -70,33 +80,39 @@ print("префиксы в curated/:")
 for p in resp.get("CommonPrefixes", [])[:20]:
     print("  ", p["Prefix"])
 print("объектов в бакете:", resp.get("KeyCount", "?"))
-'''
+"""
 
 
 def notebook_storage() -> dict:
-    return nb([
-        md("# 01. Хранение: Object Storage и Parquet\n"
-           "\n"
-           "Проверяем, что данные проекта лежат в S3 в виде партиционированного\n"
-           "Parquet: это закрывает критерий «хранение» (15 баллов).\n"
-           "\n"
-           "Структура бакета:\n"
-           "\n"
-           "```\n"
-           "curated/            — финальный датасет: 3415 фото (2122 street + 1293 OFF), splits_v2_rel.parquet\n"
-           "staged/             — промежуточные артефакты стадий ETL\n"
-           "metrics/            — метрики обучения (JSON)\n"
-           "models/             — чекпоинты и classes.json\n"
-           "reports/figures/    — графики для отчёта\n"
-           "```\n"),
-        code(CONNECT),
-        md("## Чтение партиционированного Parquet\n"
-           "\n"
-           "Стадия 05 пишет данные через `partition_cols=[\"industry\", \"brand\"]`,\n"
-           "поэтому префикс бренда и отрасли уходит в путь, а не в тело файла.\n"
-           "Читаем весь набор одним `read_parquet` — схема объединяется\n"
-           "автоматически, партиции становятся колонками."),
-        code('''import io
+    return nb(
+        [
+            md(
+                "# 01. Хранение: Object Storage и Parquet\n"
+                "\n"
+                "Проверяем, что данные проекта лежат в S3 в виде партиционированного\n"
+                "Parquet: это закрывает критерий «хранение» (15 баллов).\n"
+                "\n"
+                "Структура бакета:\n"
+                "\n"
+                "```\n"
+                "curated/            — финальный датасет: 3415 фото "
+                "(2122 street + 1293 OFF), splits_v2_rel.parquet\n"
+                "staged/             — промежуточные артефакты стадий ETL\n"
+                "metrics/            — метрики обучения (JSON)\n"
+                "models/             — чекпоинты и classes.json\n"
+                "reports/figures/    — графики для отчёта\n"
+                "```\n"
+            ),
+            code(CONNECT),
+            md(
+                "## Чтение партиционированного Parquet\n"
+                "\n"
+                'Стадия 05 пишет данные через `partition_cols=["industry", "brand"]`,\n'
+                "поэтому префикс бренда и отрасли уходит в путь, а не в тело файла.\n"
+                "Читаем весь набор одним `read_parquet` — схема объединяется\n"
+                "автоматически, партиции становятся колонками."
+            ),
+            code("""import io
 import pandas as pd
 
 obj = s3.get_object(Bucket=BUCKET, Key="curated/splits_v2_rel.parquet")
@@ -105,46 +121,56 @@ df = pd.read_parquet(io.BytesIO(obj["Body"].read()))
 print("строк:", len(df), "колонок:", len(df.columns))
 print("колонки:", list(df.columns))
 print("commercial_ok=True:", int(df["commercial_ok"].sum()))
-df.head()'''),
-        md("## Распределение по сплитам и лицензиям"),
-        code('''print(df.split.value_counts().to_string())
+df.head()"""),
+            md("## Распределение по сплитам и лицензиям"),
+            code("""print(df.split.value_counts().to_string())
 print()
 print("брендов:", df.brand.nunique())
 print("лицензий:", df.license.nunique())
 print()
-print(df.license.value_counts().to_string())'''),
-        md("## Проверка партиций в бакете\n"
-           "\n"
-           "Партиционирование по `industry/brand` даёт читаемый каталог и\n"
-           "позволяет читать только нужную отрасль (partition pruning).\n"
-           "Партиции живут в `curated/metadata.parquet/`, а сами фото — в\n"
-           "`curated/images/<industry>/<brand>/`."),
-        code('''resp = s3.list_objects_v2(
+print(df.license.value_counts().to_string())"""),
+            md(
+                "## Проверка партиций в бакете\n"
+                "\n"
+                "Партиционирование по `industry/brand` даёт читаемый каталог и\n"
+                "позволяет читать только нужную отрасль (partition pruning).\n"
+                "Партиции живут в `curated/metadata.parquet/`, а сами фото — в\n"
+                "`curated/images/<industry>/<brand>/`."
+            ),
+            code("""resp = s3.list_objects_v2(
     Bucket=BUCKET, Prefix="curated/metadata.parquet/", Delimiter="/", MaxKeys=30
 )
 prefixes = [p["Prefix"] for p in resp.get("CommonPrefixes", [])]
 print(f"партиций industry/: {len(prefixes)}")
 for p in prefixes[:10]:
-    print("  ", p)'''),
-    ])
+    print("  ", p)"""),
+        ]
+    )
 
 
 def notebook_spark() -> dict:
-    return nb([
-        md("# 02. Обработка: Spark над датасетом\n"
-           "\n"
-           "Закрывает критерий «обработка» (25 баллов): та же логика агрегации,\n"
-           "что в стадиях ETL, но выполненная распределённо.\n"
-           "\n"
-           "В DataSphere Spark доступен из коробки; локально тот же код\n"
-           "работает на `local[*]`, поэтому результат воспроизводим."),
-        code(CONNECT),
-        md("## Spark-сессия\n"
-           "\n"
-           "Для S3 нужны два пакета Hadoop-AWS: `hadoop-aws` и `aws-java-sdk-bundle`.\n"
-           "Версия подбирается под установленный Spark: 4.x работает с Hadoop 3.4.1,\n"
-           "3.5 — с Hadoop 3.3.4."),
-        code('''from pyspark.sql import SparkSession
+    return nb(
+        [
+            md(
+                "# 02. Обработка: Spark над датасетом\n"
+                "\n"
+                "Закрывает критерий «обработка» (25 баллов): та же логика агрегации,\n"
+                "что в стадиях ETL, но выполненная распределённо.\n"
+                "\n"
+                "В DataSphere Spark доступен из коробки; локально тот же код\n"
+                "работает на `local[*]`, поэтому результат воспроизводим."
+            ),
+            code(CONNECT),
+            md(
+                "## Spark-сессия\n"
+                "\n"
+                "Для S3 нужны два пакета Hadoop-AWS: `hadoop-aws` и "
+                "`aws-java-sdk-bundle`.\n"
+                "Версия подбирается под установленный Spark: 4.x работает с "
+                "Hadoop 3.4.1,\n"
+                "3.5 — с Hadoop 3.3.4."
+            ),
+            code("""from pyspark.sql import SparkSession
 import pyspark
 
 if pyspark.__version__.startswith("4."):
@@ -167,22 +193,27 @@ spark = (
     .getOrCreate()
 )
 print("Spark", spark.version, "| jar-ы:", pkgs)
-spark.version'''),
-        md("## Чтение партиционированного Parquet из S3\n"
-           "\n"
-           "Стадия 05 пишет метаданные через `partition_cols=[\"industry\", \"brand\"]`\n"
-           "в `curated/metadata.parquet/`, поэтому префикс бренда и отрасли\n"
-           "уходит в путь, а не в тело файла. Spark сам объединяет схему\n"
-           "партиций в колонки — отдельно их разбирать не нужно."),
-        code('''path = f"s3a://{BUCKET}/curated/metadata.parquet"
+spark.version"""),
+            md(
+                "## Чтение партиционированного Parquet из S3\n"
+                "\n"
+                "Стадия 05 пишет метаданные через "
+                '`partition_cols=["industry", "brand"]`\n'
+                "в `curated/metadata.parquet/`, поэтому префикс бренда и отрасли\n"
+                "уходит в путь, а не в тело файла. Spark сам объединяет схему\n"
+                "партиций в колонки — отдельно их разбирать не нужно."
+            ),
+            code("""path = f"s3a://{BUCKET}/curated/metadata.parquet"
 df = spark.read.parquet(path)
 df.printSchema()
-print("строк:", df.count())'''),
-        md("## Агрегация: бренды, отрасли, лицензии\n"
-           "\n"
-           "Это ровно тот расчёт, который в отчёте приводится как «состав\n"
-           "датасета», но выполненный на кластере."),
-        code('''from pyspark.sql import functions as F
+print("строк:", df.count())"""),
+            md(
+                "## Агрегация: бренды, отрасли, лицензии\n"
+                "\n"
+                "Это ровно тот расчёт, который в отчёте приводится как «состав\n"
+                "датасета», но выполненный на кластере."
+            ),
+            code("""from pyspark.sql import functions as F
 
 by_industry = (
     df.groupBy("industry")
@@ -194,12 +225,15 @@ by_industry = (
       )
       .orderBy(F.desc("photos"))
 )
-by_industry.show(truncate=False)'''),
-        md("## Топ-бренды и long-tail\n"
-           "\n"
-           "Long-tail — причина, по которой в обучении стоит `--min-class-size 3`:\n"
-           "медиана 3 фото на класс, часть брендов представлена 1–2 кадрами."),
-        code('''by_brand = (
+by_industry.show(truncate=False)"""),
+            md(
+                "## Топ-бренды и long-tail\n"
+                "\n"
+                "Long-tail — причина, по которой в обучении стоит "
+                "`--min-class-size 3`:\n"
+                "медиана 3 фото на класс, часть брендов представлена 1–2 кадрами."
+            ),
+            code("""by_brand = (
     df.groupBy("brand").agg(F.count("*").alias("photos"))
       .orderBy(F.desc("photos"))
 )
@@ -209,71 +243,89 @@ import numpy as np
 counts = [r["photos"] for r in by_brand.collect()]
 print(f"брендов: {len(counts)}")
 print(f"медиана фото на бренд: {np.median(counts):.0f}")
-print(f"брендов с 1-2 фото: {sum(1 for c in counts if c <= 2)}")'''),
-        md("## Запись результата обратно в S3\n"
-           "\n"
-           "Результат агрегации пишется в `metrics/` — так отчёт берёт цифры\n"
-           "не из лога, а из артефакта в облаке."),
-        code('''(
+print(f"брендов с 1-2 фото: {sum(1 for c in counts if c <= 2)}")"""),
+            md(
+                "## Запись результата обратно в S3\n"
+                "\n"
+                "Результат агрегации пишется в `metrics/` — так отчёт берёт цифры\n"
+                "не из лога, а из артефакта в облаке."
+            ),
+            code("""(
     by_industry.write
     .mode("overwrite")
     .parquet(f"s3a://{BUCKET}/metrics/industry_stats")
 )
-print("записано metrics/industry_stats")'''),
-    ])
+print("записано metrics/industry_stats")"""),
+        ]
+    )
 
 
 def notebook_train() -> dict:
-    return nb([
-        md("# 03. Обучение: EfficientNet-B0 на GPU\n"
-           "\n"
-           "Закрывает критерий «обучение» (20 баллов). Ноутбук повторяет\n"
-           "`training/train_cls.py`, но на GPU DataSphere — там эпоха считается\n"
-           "секундами вместо минут на CPU.\n"
-           "\n"
-           "Демонстрационный прогон на уличном слое (`splits.parquet`, 64 класса,\n"
-           "224px): воспроизведённый ориентир **top-1 ≈ 0.54** (замер 0.5433).\n"
-           "Финальная конфигурация в отчёте — 119 классов (улица + OFF), 224px:\n"
-           "**top-1 0.5156, top-5 0.6680, macro-F1 0.4041**; на 38 чистых брендах\n"
-           "top-1 0.5973."),
-        code(CONNECT),
-        md("## Зависимости"),
-        code('''!pip install -q timm torch torchvision 2>&1 | tail -2
-import torch, timm
+    return nb(
+        [
+            md(
+                "# 03. Обучение: EfficientNet-B0 на GPU\n"
+                "\n"
+                "Закрывает критерий «обучение» (20 баллов). Ноутбук повторяет\n"
+                "`training/train_cls.py`, но на GPU DataSphere — там эпоха считается\n"
+                "секундами вместо минут на CPU.\n"
+                "\n"
+                "Демонстрационный прогон на уличном слое "
+                "(`splits.parquet`, 64 класса,\n"
+                "224px): воспроизведённый ориентир **top-1 ≈ 0.54** (замер 0.5433).\n"
+                "Финальная конфигурация в отчёте — 119 классов (улица + OFF), 224px:\n"
+                "**top-1 0.5156, top-5 0.6680, macro-F1 0.4041**; на 38 чистых "
+                "брендах\n"
+                "top-1 0.5973."
+            ),
+            code(CONNECT),
+            md("## Зависимости"),
+            code("""!pip install -q timm torch torchvision 2>&1 | tail -2
+import torch
+import timm
+
 print("torch", torch.__version__, "| cuda:", torch.cuda.is_available())
 print("timm", timm.__version__)
+
 if torch.cuda.is_available():
-    print("GPU:", torch.cuda.get_device_name(0))'''),
-        md("## Данные: splits.parquet из S3\n"
-           "\n"
-           "Фото не копируем локально: `boto3` читает WebP прямо из бакета.\n"
-           "При 479 МБ и 2118 файлах это быстрее, чем ждать копирования."),
-        code('''import io, json
+    print("GPU:", torch.cuda.get_device_name(0))"""),
+            md(
+                "## Данные: splits.parquet из S3\n"
+                "\n"
+                "Фото не копируем локально: `boto3` читает WebP прямо из бакета.\n"
+                "При 479 МБ и 2118 файлах это быстрее, чем ждать копирования."
+            ),
+            code("""import io, json
 import pandas as pd
 
 obj = s3.get_object(Bucket=BUCKET, Key="curated/splits.parquet")
 df = pd.read_parquet(io.BytesIO(obj["Body"].read()))
 print(df.split.value_counts().to_string())
-print("брендов:", df.brand.nunique())'''),
-        md("## Отбор классов\n"
-           "\n"
-           "`min_class_size=3` — тот же порог, что в финальном прогоне: бренды\n"
-           "с 1–2 фото физически нельзя выучить, они только размывают softmax."),
-        code('''MIN_CLASS = 3
+print("брендов:", df.brand.nunique())"""),
+            md(
+                "## Отбор классов\n"
+                "\n"
+                "`min_class_size=3` — тот же порог, что в финальном прогоне: бренды\n"
+                "с 1–2 фото физически нельзя выучить, они только размывают softmax."
+            ),
+            code("""MIN_CLASS = 3
 train_counts = df[df.split == "train"].brand.value_counts()
 keep = set(train_counts[train_counts >= MIN_CLASS].index)
 sub = df[df.brand.isin(keep)].reset_index(drop=True)
 
 print(f"классов: {len(keep)} из {df.brand.nunique()}")
 print(f"фото: {len(sub)} из {len(df)}")
-sub.split.value_counts()'''),
-        md("## Трансформации\n"
-           "\n"
-           "Важное правило: аугментации только для train. val/test должны быть\n"
-           "детерминированными, иначе метрика зависит от случайного кропа."),
-        code('''from torchvision import transforms
+sub.split.value_counts()"""),
+            md(
+                "## Трансформации\n"
+                "\n"
+                "Важное правило: аугментации только для train. val/test должны быть\n"
+                "детерминированными, иначе метрика зависит от случайного кропа."
+            ),
+            code("""from torchvision import transforms
 
 IMG = 224
+
 train_tf = transforms.Compose([
     transforms.RandomResizedCrop(IMG, scale=(0.7, 1.0)),
     transforms.ColorJitter(0.2, 0.2, 0.2),
@@ -282,15 +334,17 @@ train_tf = transforms.Compose([
     transforms.ToTensor(),
     transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
 ])
+
 eval_tf = transforms.Compose([
     transforms.Resize(int(IMG * 1.14)),
     transforms.CenterCrop(IMG),
     transforms.ToTensor(),
     transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
 ])
-print("трансформации готовы")'''),
-        md("## Датасет и загрузчики"),
-        code('''from PIL import Image
+
+print("трансформации готовы")"""),
+            md("## Датасет и загрузчики"),
+            code('''from PIL import Image
 from pathlib import PurePosixPath
 from torch.utils.data import Dataset, DataLoader
 
@@ -329,22 +383,26 @@ train_dl = DataLoader(train_ds, batch_size=32, shuffle=True, num_workers=4)
 val_dl = DataLoader(val_ds, batch_size=64, num_workers=4)
 test_dl = DataLoader(test_ds, batch_size=64, num_workers=4)
 print(f"train {len(train_ds)}, val {len(val_ds)}, test {len(test_ds)}")'''),
-        md("## Модель\n"
-           "\n"
-           "`efficientnet_b0` вместо `convnext_tiny`: в проверке на шумовых\n"
-           "тензорах ConvNeXt давал одинаковый выход для всех входов\n"
-           "(`std = 0.000`), EfficientNet — `acc = 1.000`."),
-        code('''import torch.nn as nn
+            md(
+                "## Модель\n"
+                "\n"
+                "`efficientnet_b0` вместо `convnext_tiny`: в проверке на шумовых\n"
+                "тензорах ConvNeXt давал одинаковый выход для всех входов\n"
+                "(`std = 0.000`), EfficientNet — `acc = 1.000`."
+            ),
+            code("""import torch.nn as nn
 import timm
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-model = timm.create_model("efficientnet_b0", pretrained=True,
-                          num_classes=len(classes)).to(device)
+model = timm.create_model(
+    "efficientnet_b0", pretrained=True, num_classes=len(classes)
+).to(device)
 opt = torch.optim.AdamW(model.parameters(), lr=5e-4, weight_decay=1e-4)
 loss_fn = nn.CrossEntropyLoss(label_smoothing=0.05)
-print("параметров:", sum(p.numel() for p in model.parameters()) // 1000, "K")'''),
-        md("## Обучение и валидация"),
-        code('''import time
+
+print("параметров:", sum(p.numel() for p in model.parameters()) // 1000, "K")"""),
+            md("## Обучение и валидация"),
+            code("""import time
 
 def evaluate(model, dl):
     model.eval()
@@ -373,9 +431,9 @@ for epoch in range(1, 16):
     history.append({"epoch": epoch, "loss": round(run_loss / n, 4),
                     "val_top1": round(val_acc, 4),
                     "sec": round(time.time() - t0, 1)})
-    print(history[-1])'''),
-        md("## Финальная оценка на test"),
-        code('''test_acc = evaluate(model, test_dl)
+    print(history[-1])"""),
+            md("## Финальная оценка на test"),
+            code("""test_acc = evaluate(model, test_dl)
 print(f"test top-1: {test_acc:.4f}")
 
 # сохраняем чекпоинт обратно в бакет
@@ -384,19 +442,23 @@ torch.save(model.state_dict(), buf)
 buf.seek(0)
 s3.put_object(Bucket=BUCKET, Key="models/datasphere_efficientnet_b0.pt",
               Body=buf.read())
-print("чекпоинт загружен в models/datasphere_efficientnet_b0.pt")'''),
-    ])
+print("чекпоинт загружен в models/datasphere_efficientnet_b0.pt")"""),
+        ]
+    )
 
 
 def notebook_eval() -> dict:
-    return nb([
-        md("# 04. Оценка и сравнение с baseline\n"
-           "\n"
-           "Собирает метрики из `metrics/`, строит confusion matrix и\n"
-           "сравнивает модель с zero-shot CLIP. Все цифры отчёта берутся отсюда."),
-        code(CONNECT),
-        md("## Метрики обучения"),
-        code('''import json
+    return nb(
+        [
+            md(
+                "# 04. Оценка и сравнение с baseline\n"
+                "\n"
+                "Собирает метрики из `metrics/`, строит confusion matrix и\n"
+                "сравнивает модель с zero-shot CLIP. Все цифры отчёта берутся отсюда."
+            ),
+            code(CONNECT),
+            md("## Метрики обучения"),
+            code("""import json
 
 def load(key):
     obj = s3.get_object(Bucket=BUCKET, Key=key)
@@ -412,9 +474,12 @@ print("finetune (119 классов, n=%d):" % ft["n"],
       {k: ft[k] for k in ("top1", "top5", "macro_f1")})
 print("CLIP zero-shot (%d классов):" % clip["n_classes"],
       clip["top1"], clip["top5"])
-print("только 38 чистых брендов:", {k: clean[k] for k in ("top1", "top5", "macro_f1")})'''),
-        md("## Сравнительная таблица"),
-        code('''import pandas as pd
+print(
+    "только 38 чистых брендов:",
+    {k: clean[k] for k in ("top1", "top5", "macro_f1")},
+)"""),
+            md("## Сравнительная таблица"),
+            code("""import pandas as pd
 
 rows = [
     {"model": "случайное угадывание (119 классов)", "classes": 119,
@@ -426,9 +491,9 @@ rows = [
     {"model": "то же, 38 чистых брендов", "classes": clean["n_classes_eval"],
      "top1": clean["top1"], "top5": clean["top5"], "macro_f1": clean["macro_f1"]},
 ]
-pd.DataFrame(rows).round(4)'''),
-        md("## Confusion matrix"),
-        code('''import matplotlib.pyplot as plt
+pd.DataFrame(rows).round(4)"""),
+            md("## Confusion matrix"),
+            code("""import matplotlib.pyplot as plt
 import seaborn as sns
 
 cm = pd.DataFrame(ft["confusion_matrix"],
@@ -444,20 +509,24 @@ plt.title("Confusion matrix, 20 самых населённых брендов")
 plt.xticks(rotation=45, ha="right", fontsize=8)
 plt.yticks(fontsize=8)
 plt.tight_layout()
-plt.show()'''),
-        md("## Кривые обучения"),
-        code('''hist = pd.DataFrame(load("metrics/histories.json")["finetune_off"])
-hist[["epoch", "loss", "train_top1", "val_top1", "val_macro_f1"]].round(3)'''),
-        md("## Вывод\n"
-           "\n"
-           "- Модель обходит zero-shot CLIP на **+4,5 п.п. top-1** (0,5156 против\n"
-           "  0,4707), при этом классов больше: 119 против 85.\n"
-           "- Второй домен (Open Food Facts) дал **+0,8 п.п. top-1 и +9,8 п.п.\n"
-           "  macro-F1** относительно 113 классов только уличного слоя.\n"
-           "- На 38 верифицированных брендах top-1 **0,5973**, top-5 **0,7651**.\n"
-           "- Ограничение меток: ручной аудит 64 уличных классов — 30 clean /\n"
-           "  17 mixed / 17 noise (`config/brand_quality.json`)."),
-    ])
+plt.show()"""),
+            md("## Кривые обучения"),
+            code("""hist = pd.DataFrame(load("metrics/histories.json")["finetune_off"])
+hist[["epoch", "loss", "train_top1", "val_top1", "val_macro_f1"]].round(3)"""),
+            md(
+                "## Вывод\n"
+                "\n"
+                "- Модель обходит zero-shot CLIP на **+4,5 п.п. top-1** "
+                "(0,5156 против\n"
+                "  0,4707), при этом классов больше: 119 против 85.\n"
+                "- Второй домен (Open Food Facts) дал **+0,8 п.п. top-1 и +9,8 п.п.\n"
+                "  macro-F1** относительно 113 классов только уличного слоя.\n"
+                "- На 38 верифицированных брендах top-1 **0,5973**, top-5 **0,7651**.\n"
+                "- Ограничение меток: ручной аудит 64 уличных классов — 30 clean /\n"
+                "  17 mixed / 17 noise (`config/brand_quality.json`)."
+            ),
+        ]
+    )
 
 
 def main() -> None:
@@ -470,8 +539,9 @@ def main() -> None:
     }
     for name, data in notebooks.items():
         path = OUT / name
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=1),
-                        encoding="utf-8")
+        path.write_text(
+            json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
         print(f"записан {path.relative_to(ROOT)}")
 
 

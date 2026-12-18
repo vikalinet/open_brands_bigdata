@@ -10,6 +10,7 @@
 Запуск (в фоне):
     nohup python tools/brands/run_street_pipeline.py > data/street_pipeline.log 2>&1 &
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,8 +39,11 @@ def wait_for_dump(timeout_min: int = 300) -> bool:
     while time.time() < deadline:
         if DUMP.exists():
             size = DUMP.stat().st_size
-            print(f"дамп: {size / 1e9:.2f} / {EXPECTED / 1e9:.2f} ГБ "
-                  f"({size / EXPECTED * 100:.1f}%)", flush=True)
+            print(
+                f"дамп: {size / 1e9:.2f} / {EXPECTED / 1e9:.2f} ГБ "
+                f"({size / EXPECTED * 100:.1f}%)",
+                flush=True,
+            )
             if size >= EXPECTED:
                 print("дамп скачан полностью", flush=True)
                 return True
@@ -54,18 +58,21 @@ def run(cmd: list[str], log_name: str) -> int:
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     # HADOOP_HOME подхватывается spark_session.py автоматически
     with (ROOT / "data" / f"{log_name}.log").open("w", encoding="utf-8") as fh:
-        code = subprocess.call(cmd, cwd=str(ROOT), env=env, stdout=fh,
-                               stderr=subprocess.STDOUT)
+        code = subprocess.call(
+            cmd, cwd=str(ROOT), env=env, stdout=fh, stderr=subprocess.STDOUT
+        )
     print(f"{log_name}: exit={code}", flush=True)
     return code
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--skip-wait", action="store_true",
-                    help="не ждать загрузки (дамп уже скачан)")
-    ap.add_argument("--no-spark", action="store_true",
-                    help="только стадия 01 (разбор), без 02")
+    ap.add_argument(
+        "--skip-wait", action="store_true", help="не ждать загрузки (дамп уже скачан)"
+    )
+    ap.add_argument(
+        "--no-spark", action="store_true", help="только стадия 01 (разбор), без 02"
+    )
     args = ap.parse_args()
 
     if not args.skip_wait:
@@ -74,15 +81,25 @@ def main() -> None:
             return 1
 
     py = sys.executable
-    code = run([py, "etl/01_parse_commons_dump.py", "--out", str(PARSE_OUT)],
-               "etl01_parse_full")
+    code = run(
+        [py, "etl/01_parse_commons_dump.py", "--out", str(PARSE_OUT)],
+        "etl01_parse_full",
+    )
     if code != 0:
         return code
 
     if not args.no_spark:
-        code = run([py, "etl/02_filter_candidates.py",
-                    "--dump", str(PARSE_OUT), "--out", str(CAND_OUT)],
-                   "etl02_filter")
+        code = run(
+            [
+                py,
+                "etl/02_filter_candidates.py",
+                "--dump",
+                str(PARSE_OUT),
+                "--out",
+                str(CAND_OUT),
+            ],
+            "etl02_filter",
+        )
         if code != 0:
             return code
 

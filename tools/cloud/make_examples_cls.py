@@ -15,6 +15,7 @@
 и презентации, а не для интерактивной работы. Скрипт запускается один раз
 и кладёт PNG в reports/figures/.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,7 +25,6 @@ from pathlib import Path
 
 import pandas as pd
 import torch
-import torch.nn as nn
 from PIL import Image, ImageDraw, ImageFont
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
@@ -42,8 +42,11 @@ FONT_SIZE = 15
 
 def load_font(size: int = FONT_SIZE):
     """Шрифт с кириллицей: дефолтный PIL её не умеет."""
-    for name in ("DejaVuSans.ttf", "arial.ttf",
-                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+    for name in (
+        "DejaVuSans.ttf",
+        "arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ):
         try:
             return ImageFont.truetype(name, size)
         except Exception:
@@ -70,9 +73,14 @@ class EvalDataset(Dataset):
         return self.tf(img), self.idx[row.brand], i
 
 
-def contact_sheet(df: pd.DataFrame, per_brand: int, out: Path,
-                  seed: int = 0, brands: list[str] | None = None,
-                  title: str | None = None) -> None:
+def contact_sheet(
+    df: pd.DataFrame,
+    per_brand: int,
+    out: Path,
+    seed: int = 0,
+    brands: list[str] | None = None,
+    title: str | None = None,
+) -> None:
     """Сетка фото: строки — бренды, столбцы — примеры."""
     rng = random.Random(seed)
     counts = df.brand.value_counts()
@@ -93,9 +101,12 @@ def contact_sheet(df: pd.DataFrame, per_brand: int, out: Path,
         draw.text((PAD, PAD), title, fill="black", font=load_font(19))
 
     for r, brand in enumerate(brands):
-        draw.text((PAD, top + PAD + r * (TILE + PAD + label_h) + 4),
-                  f"{brand} ({counts.get(brand, 0)} фото)",
-                  fill="black", font=font)
+        draw.text(
+            (PAD, top + PAD + r * (TILE + PAD + label_h) + 4),
+            f"{brand} ({counts.get(brand, 0)} фото)",
+            fill="black",
+            font=font,
+        )
         sub = df[df.brand == brand]
         picks = rng.sample(range(len(sub)), min(per_brand, len(sub)))
         for c, pi in enumerate(picks):
@@ -110,8 +121,12 @@ def contact_sheet(df: pd.DataFrame, per_brand: int, out: Path,
             sheet.paste(img, (x, y))
             draw.rectangle([x, y, x + TILE, y + TILE], outline="#cccccc")
             if c == 0:
-                draw.text((x + 2, y + TILE - 14),
-                          row.license or "", fill="#444444", font=font_small)
+                draw.text(
+                    (x + 2, y + TILE - 14),
+                    row.license or "",
+                    fill="#444444",
+                    font=font_small,
+                )
 
     sheet.save(out, "PNG")
     print(f"записан {out.name}: {rows} брендов × {per_brand} фото")
@@ -143,10 +158,8 @@ def predictions_grid(rows: list[dict], out: Path, title: str) -> None:
         sheet.paste(img, (x, y))
         draw.rectangle([x, y, x + TILE, y + TILE], outline="#cccccc")
         color = "#1a7f37" if item["ok"] else "#b42318"
-        draw.text((x + 2, y + TILE + 2), item["true"], fill="#333333",
-                  font=font)
-        draw.text((x + 2, y + TILE + 19),
-                  f"→ {item['pred']}", fill=color, font=font)
+        draw.text((x + 2, y + TILE + 2), item["true"], fill="#333333", font=font)
+        draw.text((x + 2, y + TILE + 19), f"→ {item['pred']}", fill=color, font=font)
 
     sheet.save(out, "PNG")
     print(f"записан {out.name}: {n} примеров")
@@ -161,9 +174,12 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--per-brand", type=int, default=5)
     ap.add_argument("--min-class-size", type=int, default=3)
-    ap.add_argument("--all-brands", action="store_true",
-                    help="листы по всем классам: нужно, чтобы глазами "
-                         "отличить настоящие бренды от шума в метках")
+    ap.add_argument(
+        "--all-brands",
+        action="store_true",
+        help="листы по всем классам: нужно, чтобы глазами "
+        "отличить настоящие бренды от шума в метках",
+    )
     ap.add_argument("--per-sheet", type=int, default=16)
     args = ap.parse_args()
 
@@ -184,33 +200,37 @@ def main() -> None:
         # реальная вывеска, а где совпадение фамилии с названием бренда.
         ordered = list(df.brand.value_counts().index)
         for start in range(0, len(ordered), args.per_sheet):
-            chunk = ordered[start:start + args.per_sheet]
+            chunk = ordered[start : start + args.per_sheet]
             n = start // args.per_sheet + 1
             contact_sheet(
-                df, 4, FIG / f"brands_sheet_{n}.png", brands=chunk,
+                df,
+                4,
+                FIG / f"brands_sheet_{n}.png",
+                brands=chunk,
                 title=f"Классы {start + 1}-{start + len(chunk)} "
-                      f"из {len(ordered)} (по 4 фото)",
+                f"из {len(ordered)} (по 4 фото)",
             )
 
     # 2. Предсказания на test
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = timm.create_model(args.arch, pretrained=False,
-                             num_classes=len(classes))
+    model = timm.create_model(args.arch, pretrained=False, num_classes=len(classes))
     state = torch.load(ROOT / args.checkpoint, map_location=device)
     model.load_state_dict(state)
     model.to(device).eval()
 
-    tf = transforms.Compose([
-        transforms.Resize(int(args.img_size * 1.14)),
-        transforms.CenterCrop(args.img_size),
-        transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406],
-                             [0.229, 0.224, 0.225]),
-    ])
+    tf = transforms.Compose(
+        [
+            transforms.Resize(int(args.img_size * 1.14)),
+            transforms.CenterCrop(args.img_size),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ]
+    )
 
     test = df[df.split == "test"].reset_index(drop=True)
-    dl = DataLoader(EvalDataset(test, classes, tf), batch_size=args.batch,
-                    num_workers=2)
+    dl = DataLoader(
+        EvalDataset(test, classes, tf), batch_size=args.batch, num_workers=2
+    )
 
     good: list[dict] = []
     bad: list[dict] = []
@@ -242,10 +262,16 @@ def main() -> None:
 
     # Для ошибок берём самые уверенные — они показательнее случайных
     bad.sort(key=lambda d: -d["conf"])
-    predictions_grid(good[:12], FIG / "predictions_correct.png",
-                     f"Верные предсказания (top-1 = {acc:.1%} на test)")
-    predictions_grid(bad[:12], FIG / "predictions_wrong.png",
-                     "Ошибки: модель уверена, но не права — что путается")
+    predictions_grid(
+        good[:12],
+        FIG / "predictions_correct.png",
+        f"Верные предсказания (top-1 = {acc:.1%} на test)",
+    )
+    predictions_grid(
+        bad[:12],
+        FIG / "predictions_wrong.png",
+        "Ошибки: модель уверена, но не права — что путается",
+    )
 
 
 if __name__ == "__main__":

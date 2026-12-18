@@ -22,6 +22,7 @@ P495 (страна происхождения) -> P30 (континент). Ка
     data/raw/logo_assets/logos/<region>/<brand>/<file>.png
     data/raw/logo_assets/meta.parquet (+ meta.csv для просмотра)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,21 +62,23 @@ LIMIT {limit}
 """
 
 
-def build_query(region_qid: str | None, country_qids: list[str] | None,
-                 limit: int) -> str:
+def build_query(
+    region_qid: str | None, country_qids: list[str] | None, limit: int
+) -> str:
     """Важно: Blazegraph (движок Wikidata) не поддерживает property path
     в FILTER — проверено: FILTER(?item/wdt:P495/wdt:P30 = ...) всегда даёт 0.
     Поэтому регионы/страны задаются обычными тройными паттернами."""
     if region_qid:
-        filters = (f"?item wdt:P495 ?country .\n"
-                   f"  ?country wdt:P30 wd:{region_qid} .")
+        filters = f"?item wdt:P495 ?country .\n" f"  ?country wdt:P30 wd:{region_qid} ."
         if country_qids:
             inside = ", ".join(f"wd:{q}" for q in country_qids)
             filters += f"\n  FILTER(?country IN ({inside}))"
     elif country_qids:
         inside = ", ".join(f"wd:{q}" for q in country_qids)
-        filters = (f"OPTIONAL {{ ?item wdt:P495 ?country . }}\n"
-                   f"  FILTER(?country IN ({inside}))")
+        filters = (
+            f"OPTIONAL {{ ?item wdt:P495 ?country . }}\n"
+            f"  FILTER(?country IN ({inside}))"
+        )
     else:
         filters = "OPTIONAL { ?item wdt:P495 ?country . }"
     return QUERY_TEMPLATE.format(filters=filters, limit=limit)
@@ -97,16 +100,20 @@ def filename_from_uri(uri: str) -> str:
     return urllib.parse.unquote(uri.rsplit("/", 1)[-1])
 
 
-def commons_imageinfo(session: requests.Session, title: str,
-                      thumb_width: int) -> dict | None:
+def commons_imageinfo(
+    session: requests.Session, title: str, thumb_width: int
+) -> dict | None:
     """imageinfo + extmetadata + thumburl (SVG конвертируется в PNG).
 
     TODO: объединить с аналогичной функцией etl/03_download_candidates.py —
     сейчас дублируется, чтобы скрипт оставался автономным.
     """
     params = {
-        "action": "query", "format": "json", "prop": "imageinfo",
-        "iiprop": "extmetadata|url|user", "iiurlwidth": str(thumb_width),
+        "action": "query",
+        "format": "json",
+        "prop": "imageinfo",
+        "iiprop": "extmetadata|url|user",
+        "iiurlwidth": str(thumb_width),
         "titles": f"File:{title}",
     }
     for attempt in range(3):
@@ -119,7 +126,7 @@ def commons_imageinfo(session: requests.Session, title: str,
             infos = next(iter(pages.values())).get("imageinfo")
             return infos[0] if infos else None
         except (requests.RequestException, ValueError):
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
     return None
 
 
@@ -127,10 +134,16 @@ def sanitize(name: str) -> str:
     return re.sub(r"[^\w\-]+", "_", name).strip("_")[:80] or "brand"
 
 
-def process_region(region: str, bindings: list[dict], settings: dict,
-                   session: requests.Session, catalog: set[str] | None,
-                   out_root: Path, thumb_width: int,
-                   throttle: float) -> list[dict]:
+def process_region(
+    region: str,
+    bindings: list[dict],
+    settings: dict,
+    session: requests.Session,
+    catalog: set[str] | None,
+    out_root: Path,
+    thumb_width: int,
+    throttle: float,
+) -> list[dict]:
     rows: list[dict] = []
     for b in bindings:
         label = b.get("itemLabel", {}).get("value", "").strip()
@@ -146,16 +159,29 @@ def process_region(region: str, bindings: list[dict], settings: dict,
         time.sleep(throttle)
         info = commons_imageinfo(session, title, thumb_width)
         if not info:
-            rows.append({"brand": label, "region": region, "file": title,
-                         "status": "no_imageinfo"})
+            rows.append(
+                {
+                    "brand": label,
+                    "region": region,
+                    "file": title,
+                    "status": "no_imageinfo",
+                }
+            )
             continue
 
         ext = info.get("extmetadata") or {}
         lic = normalize_license((ext.get("LicenseShortName", {}) or {}).get("value"))
         allowed, commercial_ok = license_allowed(lic, settings)
         if not allowed:
-            rows.append({"brand": label, "region": region, "file": title,
-                         "license": lic, "status": "rejected_license"})
+            rows.append(
+                {
+                    "brand": label,
+                    "region": region,
+                    "file": title,
+                    "license": lic,
+                    "status": "rejected_license",
+                }
+            )
             continue
 
         url = info.get("thumburl") or info.get("url")
@@ -163,8 +189,15 @@ def process_region(region: str, bindings: list[dict], settings: dict,
             r = session.get(url, timeout=60)
             r.raise_for_status()
         except requests.RequestException:
-            rows.append({"brand": label, "region": region, "file": title,
-                         "license": lic, "status": "download_failed"})
+            rows.append(
+                {
+                    "brand": label,
+                    "region": region,
+                    "file": title,
+                    "license": lic,
+                    "status": "download_failed",
+                }
+            )
             continue
 
         out_dir = out_root / "logos" / region / sanitize(label)
@@ -173,33 +206,50 @@ def process_region(region: str, bindings: list[dict], settings: dict,
         out = out_dir / f"{sanitize(Path(title).stem)}.png"
         out.write_bytes(r.content)
 
-        rows.append({
-            "brand": label,
-            "region": region,
-            "qid": b["item"]["value"].rsplit("/", 1)[-1],
-            "country": b.get("country", {}).get("value", ""),
-            "file": str(out),
-            "license": lic,
-            "commercial_ok": commercial_ok,
-            "author": re.sub(r"<[^>]+>", "",
-                             (ext.get("Artist", {}) or {}).get("value", "")),
-            "source_url": info.get("descriptionurl", ""),
-            "status": "ok",
-        })
+        rows.append(
+            {
+                "brand": label,
+                "region": region,
+                "qid": b["item"]["value"].rsplit("/", 1)[-1],
+                "country": b.get("country", {}).get("value", ""),
+                "file": str(out),
+                "license": lic,
+                "commercial_ok": commercial_ok,
+                "author": re.sub(
+                    r"<[^>]+>", "", (ext.get("Artist", {}) or {}).get("value", "")
+                ),
+                "source_url": info.get("descriptionurl", ""),
+                "status": "ok",
+            }
+        )
     return rows
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--regions", default="africa",
-                    help="africa,europe,asia,north_america,south_america,"
-                         "oceania или all; вперемешку через запятую")
-    ap.add_argument("--countries", type=str, default=None,
-                    help="кастомные QID стран через запятую — вместо региона")
-    ap.add_argument("--brand-catalog", action="store_true",
-                    help="дополнительно фильтровать по config/brands_catalog.csv")
-    ap.add_argument("--per-region-limit", type=int, default=500,
-                    help="лимит организаций на регион (управляет объёмом)")
+    ap.add_argument(
+        "--regions",
+        default="africa",
+        help="africa,europe,asia,north_america,south_america,"
+        "oceania или all; вперемешку через запятую",
+    )
+    ap.add_argument(
+        "--countries",
+        type=str,
+        default=None,
+        help="кастомные QID стран через запятую — вместо региона",
+    )
+    ap.add_argument(
+        "--brand-catalog",
+        action="store_true",
+        help="дополнительно фильтровать по config/brands_catalog.csv",
+    )
+    ap.add_argument(
+        "--per-region-limit",
+        type=int,
+        default=500,
+        help="лимит организаций на регион (управляет объёмом)",
+    )
     ap.add_argument("--thumb-width", type=int, default=512)
     ap.add_argument("--throttle", type=float, default=0.3)
     ap.add_argument("--out-dir", default="data/raw/logo_assets")
@@ -212,17 +262,23 @@ def main() -> None:
     if args.countries:
         regions = {"custom": (None, [q.strip() for q in args.countries.split(",")])}
     else:
-        wanted = (list(CONTINENTS) if args.regions.strip().lower() == "all"
-                  else [r.strip().lower() for r in args.regions.split(",")])
+        wanted = (
+            list(CONTINENTS)
+            if args.regions.strip().lower() == "all"
+            else [r.strip().lower() for r in args.regions.split(",")]
+        )
         unknown = [r for r in wanted if r not in CONTINENTS]
         if unknown:
-            raise SystemExit(f"неизвестные регионы: {unknown}; "
-                             f"доступны: {list(CONTINENTS)} + all")
+            raise SystemExit(
+                f"неизвестные регионы: {unknown}; "
+                f"доступны: {list(CONTINENTS)} + all"
+            )
         regions = {r: (CONTINENTS[r], None) for r in wanted}
 
     catalog: set[str] | None = None
     if args.brand_catalog:
         from etl.common import load_brands_catalog
+
         catalog = {b.lower() for b in load_brands_catalog()["brand"]}
 
     out_root = Path(args.out_dir)
@@ -237,8 +293,16 @@ def main() -> None:
             print(f"[{region}] SPARQL не удался: {e}")
             continue
         print(f"[{region}] организаций с логотипом: {len(bindings)}")
-        rows = process_region(region, bindings, settings, session, catalog,
-                              out_root, args.thumb_width, args.throttle)
+        rows = process_region(
+            region,
+            bindings,
+            settings,
+            session,
+            catalog,
+            out_root,
+            args.thumb_width,
+            args.throttle,
+        )
         ok = sum(r["status"] == "ok" for r in rows)
         print(f"[{region}] сохранено: {ok}")
         all_rows.extend(rows)
@@ -255,8 +319,7 @@ def main() -> None:
         print("\nИтог по регионам:")
         print(df[df.status == "ok"].groupby("region").size().to_string())
         print(f"\nстатусы: {df.status.value_counts().to_dict()}")
-        strict_ok = int(((df.status == "ok")
-                         & df.commercial_ok.fillna(False)).sum())
+        strict_ok = int(((df.status == "ok") & df.commercial_ok.fillna(False)).sum())
         print(f"strict/commercial_ok: {strict_ok} из {int((df.status == 'ok').sum())}")
 
 

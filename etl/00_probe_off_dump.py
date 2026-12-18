@@ -14,6 +14,7 @@
 Прогон (можно на недокачанном дампе — хвост просто пропускается):
     python etl/00_probe_off_dump.py --max-lines 2000000
 """
+
 from __future__ import annotations
 
 import argparse
@@ -70,7 +71,7 @@ def code_to_path(code: str) -> str:
 def front_url(product: dict, img_size: int = 400) -> tuple[str | None, str | None]:
     """(url, uploader) фронт-фото продукта из images.selected.front."""
     imgs = product.get("images") or {}
-    sel = (imgs.get("selected") or {})
+    sel = imgs.get("selected") or {}
     front = sel.get("front") or {}
     if not isinstance(front, dict) or not front:
         return None, None
@@ -82,8 +83,10 @@ def front_url(product: dict, img_size: int = 400) -> tuple[str | None, str | Non
         rev = (front[lang] or {}).get("rev")
     if not rev:
         return None, None
-    url = (f"https://images.openfoodfacts.org/images/products/"
-           f"{code_to_path(product.get('code', ''))}/front_{lang}.{rev}.{img_size}.jpg")
+    url = (
+        f"https://images.openfoodfacts.org/images/products/"
+        f"{code_to_path(product.get('code', ''))}/front_{lang}.{rev}.{img_size}.jpg"
+    )
     uploaded = imgs.get("uploaded") or {}
     uploader = None
     if uploaded:
@@ -94,12 +97,20 @@ def front_url(product: dict, img_size: int = 400) -> tuple[str | None, str | Non
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--max-lines", type=int, default=2_000_000,
-                    help="сколько строк дампа прочитать (0 = все)")
+    ap.add_argument(
+        "--max-lines",
+        type=int,
+        default=2_000_000,
+        help="сколько строк дампа прочитать (0 = все)",
+    )
     ap.add_argument("--show-samples", type=int, default=3)
     ap.add_argument("--dump", default=str(DUMP))
-    ap.add_argument("--check-urls", type=int, default=3,
-                    help="сколько построенных URL проверить HEAD-запросом")
+    ap.add_argument(
+        "--check-urls",
+        type=int,
+        default=3,
+        help="сколько построенных URL проверить HEAD-запросом",
+    )
     args = ap.parse_args()
 
     settings = load_settings()
@@ -126,7 +137,9 @@ def main() -> None:
             if al:
                 pats.append(f"(?:{al})")
         brand_re = re.compile("(?i)" + "|".join(pats))
-        strip_prefix = lambda t: str(t).split(":")[-1].replace("-", " ").lower()
+
+        def strip_prefix(t):
+            return str(t).split(":")[-1].replace("-", " ").lower()
 
     def match_brand(raw, tags):
         """Канонический бренд по правилам каталога (как UDF в 06)."""
@@ -196,16 +209,25 @@ def main() -> None:
                 brands_found[str(canon)] += 1
                 url_candidates.append(url)
                 if len(samples) < args.show_samples:
-                    samples.append({
-                        "code": p.get("code"), "brands": brands_raw,
-                        "brands_tags": tags, "countries": countries,
-                        "uploader": uploader, "img": url[:88],
-                    })
+                    samples.append(
+                        {
+                            "code": p.get("code"),
+                            "brands": brands_raw,
+                            "brands_tags": tags,
+                            "countries": countries,
+                            "uploader": uploader,
+                            "img": url[:88],
+                        }
+                    )
 
-    pct = lambda n: f"{n:,} ({100.0 * n / max(total, 1):.2f}%)".replace(",", " ")
+    def pct(n):
+        return f"{n:,} ({100.0 * n / max(total, 1):.2f}%)".replace(",", " ")
+
     print("\n── Шаг 4: доли (прогноз был 5–15 тыс. packshots) ──")
-    print(f"прочитано строк            : {total:,}".replace(",", " ")
-          + (f"  (недокачанный хвост пропущен: {skipped_tail})" if skipped_tail else ""))
+    print(
+        f"прочитано строк            : {total:,}".replace(",", " ")
+        + (f"  (недокачанный хвост пропущен: {skipped_tail})" if skipped_tail else "")
+    )
     print(f"нужная страна              : {pct(hit_country)}")
     print(f"бренд из каталога          : {pct(hit_brand)}")
     print(f"есть front-фото (images)   : {pct(hit_img)}")
@@ -233,13 +255,16 @@ def main() -> None:
         print(f"\n── HEAD-проверка {min(args.check_urls, len(url_candidates))} URL ──")
         try:
             import requests
+
             s = requests.Session()
             s.headers["User-Agent"] = settings["collect"]["user_agent"]
             for u in url_candidates[: args.check_urls]:
                 try:
                     r = s.head(u, timeout=30)
-                    print(f"  {r.status_code} {r.headers.get('Content-Length', '-'):>8} "
-                          f"{r.headers.get('Content-Type', '-')}  {u[-58:]}")
+                    print(
+                        f"  {r.status_code} {r.headers.get('Content-Length', '-'):>8} "
+                        f"{r.headers.get('Content-Type', '-')}  {u[-58:]}"
+                    )
                 except Exception as exc:
                     print(f"  ERR {type(exc).__name__}  {u[-58:]}")
         except ImportError:

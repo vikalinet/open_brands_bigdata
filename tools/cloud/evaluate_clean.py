@@ -18,6 +18,7 @@
 
     .venv/bin/python tools/cloud/evaluate_clean.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -74,21 +75,21 @@ def main() -> None:
     test = df[df.split == "test"].reset_index(drop=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = timm.create_model(args.arch, pretrained=False,
-                             num_classes=len(classes))
-    model.load_state_dict(torch.load(ROOT / args.checkpoint,
-                                     map_location=device))
+    model = timm.create_model(args.arch, pretrained=False, num_classes=len(classes))
+    model.load_state_dict(torch.load(ROOT / args.checkpoint, map_location=device))
     model.to(device).eval()
 
-    tf = transforms.Compose([
-        transforms.Resize(int(args.img_size * 1.14)),
-        transforms.CenterCrop(args.img_size),
-        transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406],
-                             [0.229, 0.224, 0.225]),
-    ])
-    dl = DataLoader(EvalDataset(test, classes, tf), batch_size=args.batch,
-                    num_workers=2)
+    tf = transforms.Compose(
+        [
+            transforms.Resize(int(args.img_size * 1.14)),
+            transforms.CenterCrop(args.img_size),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ]
+    )
+    dl = DataLoader(
+        EvalDataset(test, classes, tf), batch_size=args.batch, num_workers=2
+    )
 
     clean_idx = torch.tensor([i for i, c in enumerate(classes) if c in clean])
     y_true, pred_all, top5_all = [], [], []
@@ -111,8 +112,9 @@ def main() -> None:
     all_top5 = (top5_all == y_true.unsqueeze(1)).any(1).float().mean().item()
 
     clean_full_top1 = ((pred_all == y_true) & mask).sum().item() / max(n_clean, 1)
-    clean_full_top5 = (((top5_all == y_true.unsqueeze(1)).any(1)) & mask
-                       ).sum().item() / max(n_clean, 1)
+    clean_full_top5 = (
+        ((top5_all == y_true.unsqueeze(1)).any(1)) & mask
+    ).sum().item() / max(n_clean, 1)
 
     # restricted: выбираем только среди чистых классов. Нужен второй проход,
     # потому что top-k по всем 64 классам не даёт argmax по подмножеству.
@@ -153,19 +155,22 @@ def main() -> None:
 
     out = ROOT / args.out
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=1),
-                   encoding="utf-8")
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
 
     print(f"всего классов: {len(classes)}, чистых: {len(clean)}")
     print(f"test: {len(test)} фото, из них чистых {n_clean}")
     print()
     print(f"all64 top1={all_top1:.4f} top5={all_top5:.4f}")
-    print(f"чистые фото, выбор из 64: top1={clean_full_top1:.4f} "
-          f"top5={clean_full_top5:.4f}")
-    print(f"чистые фото, выбор из {len(clean)}: "
-          f"top1={correct_restricted / max(n_clean, 1):.4f} "
-          f"top5={correct_restricted_top5 / max(n_clean, 1):.4f} "
-          f"(случайно {1 / max(len(clean), 1):.4f})")
+    print(
+        f"чистые фото, выбор из 64: top1={clean_full_top1:.4f} "
+        f"top5={clean_full_top5:.4f}"
+    )
+    print(
+        f"чистые фото, выбор из {len(clean)}: "
+        f"top1={correct_restricted / max(n_clean, 1):.4f} "
+        f"top5={correct_restricted_top5 / max(n_clean, 1):.4f} "
+        f"(случайно {1 / max(len(clean), 1):.4f})"
+    )
     print(f"\nзаписано {out}")
 
 

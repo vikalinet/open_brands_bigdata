@@ -4,6 +4,7 @@
     BM_STORAGE=local   зоны лежат в ./data/<zone> (разработка);
     BM_STORAGE=s3      зоны лежат в s3://<bucket>/<zone> (прод).
 """
+
 from __future__ import annotations
 
 import os
@@ -38,6 +39,7 @@ def zone(settings: dict, key: str) -> str:
 
 def s3_client(settings: dict):
     import boto3  # лениво: не обязателен для локального прогона стадий
+
     return boto3.client(
         "s3",
         endpoint_url=settings["s3"]["endpoint"],
@@ -48,6 +50,7 @@ def s3_client(settings: dict):
 
 
 # ── Лицензии ────────────────────────────────────────────────────────────────
+
 
 def normalize_license(raw: str | None) -> str:
     """Приведение строки лицензии (extmetadata / OFF) к каноническому виду.
@@ -64,10 +67,15 @@ def normalize_license(raw: str | None) -> str:
     s = s.replace(" ", "")
     # явные формы, которые нельзя вывести regex'ом
     aliases = {
-        "cc-zero": "cc0", "cc01.0": "cc0", "cc0 1.0": "cc0",
-        "publicdomain": "pd", "pd1.0": "pd",
-        "pd-textlogo": "pd-textlogo", "pd-shape": "pd-textlogo",
-        "pdm": "pdm", "pd-old-70": "pd",
+        "cc-zero": "cc0",
+        "cc01.0": "cc0",
+        "cc0 1.0": "cc0",
+        "publicdomain": "pd",
+        "pd1.0": "pd",
+        "pd-textlogo": "pd-textlogo",
+        "pd-shape": "pd-textlogo",
+        "pdm": "pdm",
+        "pd-old-70": "pd",
     }
     if s in aliases:
         return aliases[s]
@@ -83,8 +91,9 @@ def normalize_license(raw: str | None) -> str:
 def license_allowed(license_norm: str, settings: dict) -> tuple[bool, bool]:
     """(пройден_лицензионный_фильтр, commercial_ok) по политике из конфига."""
     pol = settings["license"]
-    allowed = (pol["allowed_research"] if pol["mode"] == "research"
-               else pol["allowed_strict"])
+    allowed = (
+        pol["allowed_research"] if pol["mode"] == "research" else pol["allowed_strict"]
+    )
     ok = license_norm in {normalize_license(a) for a in allowed}
     commercial = license_norm in {normalize_license(a) for a in pol["commercial_ok"]}
     return ok, commercial

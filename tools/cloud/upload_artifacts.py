@@ -13,6 +13,7 @@
 Почему не `yc storage cp`: yc CLI в окружении нет, а boto3 уже стоит и умеет
 multipart для файлов >8 МБ, что важно для 485 МБ curated-датасета.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,11 +42,11 @@ PLAN: list[tuple[str, str]] = [
 # Лишнее в бакете: устаревшие манифесты/кэши и старая 64-классовая модель.
 # Остаётся в локальном архиве (dist/), но в облако не грузится.
 SKIP_FILES = {
-    "data/curated/splits_v2.parquet",       # абсолютные пути VPS
-    "data/staged/cand_test_meta.parquet",   # отладочный обрезок
-    "data/staged/commons_imageinfo.json",   # сырой кэш Commons API (59 МБ)
+    "data/curated/splits_v2.parquet",  # абсолютные пути VPS
+    "data/staged/cand_test_meta.parquet",  # отладочный обрезок
+    "data/staged/commons_imageinfo.json",  # сырой кэш Commons API (59 МБ)
 }
-SKIP_PREFIXES = ("models/cls/",)            # старая модель; финал — models/final/
+SKIP_PREFIXES = ("models/cls/",)  # старая модель; финал — models/final/
 
 
 def _client(endpoint: str, region: str):
@@ -115,8 +116,11 @@ def main() -> None:
     ap.add_argument("--endpoint", default="https://storage.yandexcloud.net")
     ap.add_argument("--region", default="ru-central1")
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--dry-run", action="store_true",
-                    help="только показать план и объём, без обращения к S3")
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="только показать план и объём, без обращения к S3",
+    )
     args = ap.parse_args()
 
     if args.dry_run:
@@ -128,8 +132,7 @@ def main() -> None:
             acc = by_prefix.setdefault(top, [0, 0])
             acc[0] += 1
             acc[1] += path.stat().st_size
-        print(f"план загрузки в {args.bucket}: {len(jobs)} файлов, "
-              f"{total:.1f} МБ")
+        print(f"план загрузки в {args.bucket}: {len(jobs)} файлов, " f"{total:.1f} МБ")
         for top, (cnt, size) in sorted(by_prefix.items()):
             print(f"  {top:<16} {cnt:>6} файлов  {size / 1e6:>8.1f} МБ")
         return
@@ -160,11 +163,13 @@ def main() -> None:
             else:
                 skipped += 1
             if i % 100 == 0 or i == total:
-                print(f"  {i}/{total}: загружено {ok}, пропущено {skipped}",
-                      flush=True)
+                print(f"  {i}/{total}: загружено {ok}, пропущено {skipped}", flush=True)
 
     print(f"готово: загружено {ok}, пропущено (уже было) {skipped}")
-    print(f"\nпроверка в консоли: https://console.yandex.cloud/storage/buckets/{args.bucket}")
+    print(
+        "\nпроверка в консоли: "
+        f"https://console.yandex.cloud/storage/buckets/{args.bucket}"
+    )
 
 
 def _upload_one(s3, bucket: str, path: Path, key: str) -> bool:

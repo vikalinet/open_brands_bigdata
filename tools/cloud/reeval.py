@@ -12,6 +12,7 @@
 Запуск:
     .venv/bin/python tools/cloud/reeval.py --img-size 224
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,21 +65,21 @@ def main() -> None:
     frame = df[(df.split == args.split) & (df.brand.isin(keep))].reset_index(drop=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = timm.create_model(args.arch, pretrained=False,
-                             num_classes=len(classes))
-    model.load_state_dict(torch.load(ROOT / args.checkpoint,
-                                     map_location=device))
+    model = timm.create_model(args.arch, pretrained=False, num_classes=len(classes))
+    model.load_state_dict(torch.load(ROOT / args.checkpoint, map_location=device))
     model.to(device).eval()
 
-    tf = transforms.Compose([
-        transforms.Resize(int(args.img_size * 1.14)),
-        transforms.CenterCrop(args.img_size),
-        transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406],
-                             [0.229, 0.224, 0.225]),
-    ])
-    dl = DataLoader(EvalDataset(frame, classes, tf), batch_size=args.batch,
-                    num_workers=2)
+    tf = transforms.Compose(
+        [
+            transforms.Resize(int(args.img_size * 1.14)),
+            transforms.CenterCrop(args.img_size),
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ]
+    )
+    dl = DataLoader(
+        EvalDataset(frame, classes, tf), batch_size=args.batch, num_workers=2
+    )
 
     y_true: list[int] = []
     y_pred: list[int] = []
@@ -122,38 +123,47 @@ def main() -> None:
     macro_f1 = sum(f1s) / len(f1s) if f1s else 0.0
 
     metrics_path = ROOT / args.metrics
-    data = json.loads(metrics_path.read_text(encoding="utf-8")) \
-        if metrics_path.exists() else {}
-    data.update({
-        "img_size": args.img_size,
-        "batch": args.batch,
-        "test": {
-            "n": n,
-            "n_classes_eval": len(present),
-            "top1": round(top1, 4),
-            "top5": round(top5_acc, 4),
-            "macro_f1": round(macro_f1, 4),
-            "labels": [classes[c] for c in present],
-            "confusion_matrix": cm,
-        },
-    })
-    metrics_path.write_text(json.dumps(data, ensure_ascii=False, indent=2),
-                            encoding="utf-8")
+    data = (
+        json.loads(metrics_path.read_text(encoding="utf-8"))
+        if metrics_path.exists()
+        else {}
+    )
+    data.update(
+        {
+            "img_size": args.img_size,
+            "batch": args.batch,
+            "test": {
+                "n": n,
+                "n_classes_eval": len(present),
+                "top1": round(top1, 4),
+                "top5": round(top5_acc, 4),
+                "macro_f1": round(macro_f1, 4),
+                "labels": [classes[c] for c in present],
+                "confusion_matrix": cm,
+            },
+        }
+    )
+    metrics_path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
     rows = []
     for k, i in enumerate(order):
         row = frame.iloc[i]
-        rows.append({
-            "file": row.file,
-            "brand": row.brand,
-            "industry": row.industry,
-            "y_true": classes[y_true[k]],
-            "y_pred": classes[y_pred[k]],
-            "prob": round(probs[k], 4),
-            "correct": int(y_true[k] == y_pred[k]),
-        })
-    pd.DataFrame(rows).to_csv(ROOT / "data" / "metrics" / "predictions.csv",
-                              index=False, encoding="utf-8")
+        rows.append(
+            {
+                "file": row.file,
+                "brand": row.brand,
+                "industry": row.industry,
+                "y_true": classes[y_true[k]],
+                "y_pred": classes[y_pred[k]],
+                "prob": round(probs[k], 4),
+                "correct": int(y_true[k] == y_pred[k]),
+            }
+        )
+    pd.DataFrame(rows).to_csv(
+        ROOT / "data" / "metrics" / "predictions.csv", index=False, encoding="utf-8"
+    )
 
     print(f"{args.split}: n={n}, классов {len(present)}")
     print(f"top1={top1:.4f} top5={top5_acc:.4f} macroF1={macro_f1:.4f}")

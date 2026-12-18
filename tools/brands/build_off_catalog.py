@@ -74,7 +74,13 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Ina Paarman's", r"ina\s*paarman'?s", "food", "ZA", ""),
     ("Mrs Ball's Chutney", r"mrs\.?\s*ball'?s", "food", "ZA", ""),
     ("Willards", r"\bwillards\b", "food", "ZA", ""),
-    ("Simba Chips", r"\bsimba\b(?!\s*(lion|super|king))", "food", "ZA", r"simba\s*(lion|super|king)"),
+    (
+        "Simba Chips",
+        r"\bsimba\b(?!\s*(lion|super|king))",
+        "food",
+        "ZA",
+        r"simba\s*(lion|super|king)",
+    ),
     ("NikNaks", r"nik\s*naks", "food", "ZA", ""),
     ("Ghost Pops", r"ghost\s*pops", "food", "ZA", ""),
     ("Flings", r"\bflings\b", "food", "ZA", ""),
@@ -119,7 +125,13 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Roman's Pizza", r"roman'?s\s*pizza", "food", "ZA", ""),
     ("Pizza Perfect", r"pizza\s*perfect", "food", "ZA", ""),
     # --- напитки ЮАР ---
-    ("South African Breweries", r"south\s*african\s*breweries|\bsab\b\s*(ltd|breweries)?", "beverage", "ZA", ""),
+    (
+        "South African Breweries",
+        r"south\s*african\s*breweries|\bsab\b\s*(ltd|breweries)?",
+        "beverage",
+        "ZA",
+        "",
+    ),
     ("Castle Lager", r"castle\s*(lager|lite|milk\s*stout|beer)", "beverage", "ZA", ""),
     ("Hansa Pilsener", r"\bhansa\b", "beverage", "ZA", ""),
     ("Carling Black Label", r"(carling\s*)?black\s*label", "beverage", "ZA", ""),
@@ -163,7 +175,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Haute Cabriere", r"haute\s*cabri[eè]re", "beverage", "ZA", ""),
     ("Pongracz", r"pongr[aá]cz", "beverage", "ZA", ""),
     ("Krone", r"\bkrone\b(?!\s*(bore|r))", "beverage", "ZA", ""),
-
     # ============================ НИГЕРИЯ ==================================
     ("Dangote", r"dangote", "food", "NG", ""),
     ("BUA Foods", r"\bbua\b\s*(foods|group|sugar|cement)?", "food", "NG", ""),
@@ -172,7 +183,13 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Honeywell Noodles", r"honeywell\s*(noodles|group|flour)?", "food", "NG", ""),
     ("Cadbury Nigeria", r"cadbury\s*(nigeria)?", "food", "NG", ""),
     ("Bournvita", r"bournvita", "food", "NG", ""),
-    ("Chi Limited", r"\bchi\b\s*(limited|exotic|juice|beverages|drinks)", "food", "NG", ""),
+    (
+        "Chi Limited",
+        r"\bchi\b\s*(limited|exotic|juice|beverages|drinks)",
+        "food",
+        "NG",
+        "",
+    ),
     ("Chivita", r"chivita", "food", "NG", ""),
     ("La Casera", r"la\s*casera", "food", "NG", ""),
     ("Bigi", r"\bbigi\b", "food", "NG", ""),
@@ -200,7 +217,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("TGI Foods", r"\btgi\b\s*(foods|group)", "food", "NG", ""),
     ("Tomato Jos", r"tomato\s*jos", "food", "NG", ""),
     ("Sonia Foods", r"sonia\s*foods", "food", "NG", ""),
-
     # ============================== КЕНИЯ ==================================
     ("Bidco Africa", r"bidco\s*(africa)?", "food", "KE", ""),
     ("Kimbo", r"\bkimbo\b", "food", "KE", ""),
@@ -225,7 +241,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Keroche", r"keroche", "beverage", "KE", ""),
     ("Summit Lager", r"summit\s*lager", "beverage", "KE", ""),
     ("Balozi", r"\bbalozi\b", "beverage", "KE", ""),
-
     # =============================== ГАНА ==================================
     ("Fan Milk", r"fan\s*milk", "food", "GH", ""),
     ("FanIce", r"fan\s*ice", "food", "GH", ""),
@@ -236,7 +251,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Tasty Tom", r"tasty\s*tom", "food", "GH", ""),
     ("Golden Tree", r"golden\s*tree", "food", "GH", ""),
     ("Cocoa Processing Company", r"cocoa\s*processing", "food", "GH", ""),
-
     # ============================= ЭФИОПИЯ =================================
     ("St. George Beer", r"st\.?\s*george\s*(beer|lager)", "beverage", "ET", ""),
     ("Bedele Beer", r"\bbedele\b", "beverage", "ET", ""),
@@ -250,7 +264,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("BGI Ethiopia", r"\bbgi\b\s*(ethiopia)?", "beverage", "ET", ""),
     ("Kaldi's Coffee", r"kaldi'?s", "food", "ET", ""),
     ("Tomoca", r"tomoca", "food", "ET", ""),
-
     # ============================ ТАНЗАНИЯ =================================
     ("Kilimanjaro Beer", r"kilimanjaro\s*(beer|lager)?", "beverage", "TZ", ""),
     ("Serengeti Beer", r"serengeti\s*(beer|lager)?", "beverage", "TZ", ""),
@@ -258,7 +271,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Azam", r"\bazam\b", "food", "TZ", ""),
     ("Bakhresa", r"bakhresa", "food", "TZ", ""),
     ("Mama's Choice", r"mama'?s\s*choice", "food", "TZ", ""),
-
     # ============================== ЕГИПЕТ =================================
     ("Juhayna", r"juhayna", "food", "EG", ""),
     ("Domty", r"\bdomty\b", "food", "EG", ""),
@@ -278,7 +290,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Fayrouz", r"fayrouz", "beverage", "EG", ""),
     ("Birell", r"\bbirell\b", "beverage", "EG", ""),
     ("Baraka", r"\bbaraka\b\s*(water|juice)?", "beverage", "EG", ""),
-
     # ============================== МАРОККО ================================
     ("Centrale Danone", r"centrale\s*danone", "food", "MA", ""),
     ("Copag", r"\bcopag\b", "food", "MA", ""),
@@ -294,7 +305,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Label'Vie", r"label'?\s*vie", "retail", "MA", ""),
     ("Acima", r"\bacima\b", "retail", "MA", ""),
     ("Bimo", r"\bbimo\b", "food", "MA", ""),
-
     # =============================== ТУНИС =================================
     ("Delice", r"d[eé]lice\s*(foods|holding|dairy)?", "food", "TN", ""),
     ("Vitalait", r"vitalait", "food", "TN", ""),
@@ -302,7 +312,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Boga", r"\bboga\b", "beverage", "TN", ""),
     ("Celtia Beer", r"celtia", "beverage", "TN", ""),
     ("Poulina", r"poulina", "food", "TN", ""),
-
     # =============================== АЛЖИР =================================
     ("Cevital", r"cevital", "food", "DZ", ""),
     ("Benamor", r"benamor", "food", "DZ", ""),
@@ -310,7 +319,6 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Rouiba", r"rouiba", "beverage", "DZ", ""),
     ("Hamoud Boualem", r"hamoud\s*boualem", "beverage", "DZ", ""),
     ("Selecto", r"\bselecto\b", "beverage", "DZ", ""),
-
     # ==================== ПРОЧИЕ СТРАНЫ: FMCG ==============================
     ("Namibia Breweries", r"namibia\s*breweries", "beverage", "NA", ""),
     ("Windhoek Lager", r"windhoek\s*(lager|beer)?", "beverage", "NA", ""),
@@ -360,11 +368,16 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Sierra Leone Brewery", r"sierra\s*leone\s*brewery", "beverage", "SL", ""),
     ("Monrovia Breweries", r"monrovia\s*breweries", "beverage", "LR", ""),
     ("Gala Beer", r"gala\s*beer", "beverage", "TD", ""),
-
     # ============ УЛИЧНЫЙ СЛОЙ: банки, телеком, ритейл, авиа ================
     # Эти бренды в OFF почти не встречаются (OFF — только продукты питания),
     # но нужны для Commons-дампов и уличных вывесок.
-    ("MTN", r"\bmtn\b(?!\s*(mountain|trail|hike|peak|summit))", "telecom", "ZA", "mountain|trail|hike|overlook|summit|\\bmtn\\."),
+    (
+        "MTN",
+        r"\bmtn\b(?!\s*(mountain|trail|hike|peak|summit))",
+        "telecom",
+        "ZA",
+        "mountain|trail|hike|overlook|summit|\\bmtn\\.",
+    ),
     ("Vodacom", r"vodacom", "telecom", "ZA", ""),
     ("Safaricom", r"safaricom", "telecom", "KE", ""),
     ("M-Pesa", r"m[\s\-_]?pesa", "fintech", "KE", ""),
@@ -373,8 +386,23 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Ethio Telecom", r"ethio\s*telecom|ethio\s*tele", "telecom", "ET", ""),
     ("Glo", r"\bglo\b(?!\s*(ssy|w|be))", "telecom", "NG", "glossy|glow"),
     ("9mobile", r"9\s*mobile", "telecom", "NG", ""),
-    ("Airtel Africa", r"airtel\s*(africa|nigeria|kenya|uganda|tanzania|rwanda|zambia|malawi|madagascar|niger|chad|gabon|congo)?", "telecom", "AF", ""),
-    ("Orange Africa", r"orange\s*(ci|c[oô]te|senegal|mali|burkina|niger|guinea|cameroun|cameroon|rdc|congo|madagascar|maroc|egypte|tunisie|botswana|liberia)", "telecom", "AF", ""),
+    (
+        "Airtel Africa",
+        r"airtel\s*(africa|nigeria|kenya|uganda|tanzania|rwanda|zambia|"
+        r"malawi|madagascar|niger|chad|gabon|congo)?",
+        "telecom",
+        "AF",
+        "",
+    ),
+    (
+        "Orange Africa",
+        r"orange\s*(ci|c[oô]te|senegal|mali|burkina|niger|guinea|cameroun|"
+        r"cameroon|rdc|congo|madagascar|maroc|egypte|tunisie|botswana|"
+        r"liberia)",
+        "telecom",
+        "AF",
+        "",
+    ),
     ("Standard Bank", r"standard\s*bank", "bank", "ZA", ""),
     ("FNB", r"\bfnb\b|first\s*national\s*bank", "bank", "ZA", ""),
     ("Absa", r"\babsa\b", "bank", "ZA", ""),
@@ -391,7 +419,13 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("OUTsurance", r"out\s*surance", "insurance", "ZA", ""),
     ("Santam", r"\bsantam\b", "insurance", "ZA", ""),
     ("Hollard", r"hollard", "insurance", "ZA", ""),
-    ("Discovery", r"\bdiscovery\b(?!\s*(bank|health|channel|education|card))", "insurance", "ZA", ""),
+    (
+        "Discovery",
+        r"\bdiscovery\b(?!\s*(bank|health|channel|education|card))",
+        "insurance",
+        "ZA",
+        "",
+    ),
     ("Equity Bank", r"equity\s*bank", "bank", "KE", ""),
     ("KCB", r"\bkcb\b|kenya\s*commercial\s*bank", "bank", "KE", ""),
     ("Co-operative Bank", r"co[\s\-]?operative\s*bank", "bank", "KE", ""),
@@ -407,13 +441,25 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Sterling Bank", r"sterling\s*bank", "bank", "NG", ""),
     ("Stanbic IBTC", r"stanbic\s*ibtc", "bank", "NG", ""),
     ("Ecobank", r"ecobank", "bank", "AF", ""),
-    ("Commercial Bank of Ethiopia", r"commercial\s*bank\s*of\s*ethiopia|\bcbe\b", "bank", "ET", ""),
+    (
+        "Commercial Bank of Ethiopia",
+        r"commercial\s*bank\s*of\s*ethiopia|\bcbe\b",
+        "bank",
+        "ET",
+        "",
+    ),
     ("Awash Bank", r"awash\s*bank", "bank", "ET", ""),
     ("Dashen Bank", r"dashen\s*bank", "bank", "ET", ""),
     ("Bank of Abyssinia", r"bank\s*of\s*abyssinia|abyssinia\s*bank", "bank", "ET", ""),
     ("CRDB Bank", r"crdb\s*bank", "bank", "TZ", ""),
     ("NMB Bank", r"\bnmb\b\s*bank", "bank", "TZ", ""),
-    ("National Bank of Egypt", r"national\s*bank\s*of\s*egypt|\bnbe\b", "bank", "EG", ""),
+    (
+        "National Bank of Egypt",
+        r"national\s*bank\s*of\s*egypt|\bnbe\b",
+        "bank",
+        "EG",
+        "",
+    ),
     ("Banque Misr", r"banque\s*misr", "bank", "EG", ""),
     ("CIB Egypt", r"\bcib\b\s*(egypt)?", "bank", "EG", ""),
     ("Attijariwafa Bank", r"attijari\s*wafa", "bank", "MA", ""),
@@ -443,7 +489,13 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
     ("Checkers", r"\bcheckers\b(?!\s*(hyper|sixty))", "retail", "ZA", ""),
     ("Pick n Pay", r"pick\s*n\s*pay", "retail", "ZA", ""),
     ("Woolworths", r"woolworths", "retail", "ZA", ""),
-    ("Spar", r"\bspar\b(?!\s*(row|ring|tan|kle|bank))", "retail", "AF", "sparrow|spartan|sparkle"),
+    (
+        "Spar",
+        r"\bspar\b(?!\s*(row|ring|tan|kle|bank))",
+        "retail",
+        "AF",
+        "sparrow|spartan|sparkle",
+    ),
     ("Massmart", r"massmart", "retail", "ZA", ""),
     ("Game Stores", r"\bgame\b\s*(stores|discounters)?", "retail", "ZA", ""),
     ("Makro", r"\bmakro\b", "retail", "ZA", ""),
@@ -537,12 +589,46 @@ CATALOG: list[tuple[str, str, str, str, str]] = [
 # Синтетические слова-заполнители из brand_filters.py: не бренды, а тестовые
 # строки для OCR-пайплайна. В каталог не попадают.
 _SYNTHETIC = {
-    "lekker", "ubuntu", "indaba", "vuma", "jabu", "zululand", "bheka",
-    "khuluma", "ndalo", "khaya", "ithemba", "uxolo", "buntu", "xanadu",
-    "ncinci", "sisonke", "masakhane", "phambili", "camagu", "kwelanga",
-    "naledi", "gxotha", "qaphela", "xola", "chuma", "nkosi", "amasi",
-    "imbizo", "isibindi", "siyaya", "kwa zulu", "inyathi", "thula thula",
-    "ifele", "bayede", "kwagga", "springbok", "braai boy", "weg", "saa",
+    "lekker",
+    "ubuntu",
+    "indaba",
+    "vuma",
+    "jabu",
+    "zululand",
+    "bheka",
+    "khuluma",
+    "ndalo",
+    "khaya",
+    "ithemba",
+    "uxolo",
+    "buntu",
+    "xanadu",
+    "ncinci",
+    "sisonke",
+    "masakhane",
+    "phambili",
+    "camagu",
+    "kwelanga",
+    "naledi",
+    "gxotha",
+    "qaphela",
+    "xola",
+    "chuma",
+    "nkosi",
+    "amasi",
+    "imbizo",
+    "isibindi",
+    "siyaya",
+    "kwa zulu",
+    "inyathi",
+    "thula thula",
+    "ifele",
+    "bayede",
+    "kwagga",
+    "springbok",
+    "braai boy",
+    "weg",
+    "saa",
     "biltong makers",
 }
 
@@ -579,17 +665,48 @@ def _load_from_brand_filters() -> list[tuple[str, str, str, str, str]]:
 
 
 _COUNTRY_TO_ISO = {
-    "south africa": "ZA", "kenya": "KE", "nigeria": "NG", "ghana": "GH",
-    "ethiopia": "ET", "egypt": "EG", "morocco": "MA", "tanzania": "TZ",
-    "tunisia": "TN", "algeria": "DZ", "namibia": "NA", "botswana": "BW",
-    "zimbabwe": "ZW", "zambia": "ZM", "mozambique": "MZ", "angola": "AO",
-    "rwanda": "RW", "uganda": "UG", "senegal": "SN", "cameroon": "CM",
-    "togo": "TG", "benin": "BJ", "mali": "ML", "burkina faso": "BF",
-    "niger": "NE", "gabon": "GA", "madagascar": "MG", "mauritius": "MU",
-    "eswatini": "SZ", "lesotho": "LS", "gambia": "GM", "guinea": "GN",
-    "sierra leone": "SL", "liberia": "LR", "sudan": "SD", "somalia": "SO",
-    "djibouti": "DJ", "eritrea": "ER", "chad": "TD", "congo": "CG",
-    "democratic republic of the congo": "CD", "ivory coast": "CI",
+    "south africa": "ZA",
+    "kenya": "KE",
+    "nigeria": "NG",
+    "ghana": "GH",
+    "ethiopia": "ET",
+    "egypt": "EG",
+    "morocco": "MA",
+    "tanzania": "TZ",
+    "tunisia": "TN",
+    "algeria": "DZ",
+    "namibia": "NA",
+    "botswana": "BW",
+    "zimbabwe": "ZW",
+    "zambia": "ZM",
+    "mozambique": "MZ",
+    "angola": "AO",
+    "rwanda": "RW",
+    "uganda": "UG",
+    "senegal": "SN",
+    "cameroon": "CM",
+    "togo": "TG",
+    "benin": "BJ",
+    "mali": "ML",
+    "burkina faso": "BF",
+    "niger": "NE",
+    "gabon": "GA",
+    "madagascar": "MG",
+    "mauritius": "MU",
+    "eswatini": "SZ",
+    "lesotho": "LS",
+    "gambia": "GM",
+    "guinea": "GN",
+    "sierra leone": "SL",
+    "liberia": "LR",
+    "sudan": "SD",
+    "somalia": "SO",
+    "djibouti": "DJ",
+    "eritrea": "ER",
+    "chad": "TD",
+    "congo": "CG",
+    "democratic republic of the congo": "CD",
+    "ivory coast": "CI",
     "cote d'ivoire": "CI",
 }
 
@@ -631,8 +748,9 @@ def build(dry_run: bool = False) -> int:
     seen: dict[str, str] = {}
     problems: list[str] = []
 
-    def add(brand: str, aliases: str, industry: str, country: str,
-            deny: str, source: str) -> None:
+    def add(
+        brand: str, aliases: str, industry: str, country: str, deny: str, source: str
+    ) -> None:
         brand = (brand or "").strip()
         aliases = (aliases or "").strip()
         if not brand or not aliases:
@@ -655,14 +773,16 @@ def build(dry_run: bool = False) -> int:
                 problems.append(f"{brand}: deny_regex не компилируется ({exc})")
                 return
         seen[key] = source
-        rows.append({
-            "brand": brand,
-            "aliases_regex": aliases,
-            "industry": industry or "brand",
-            "country": (country or "AF").upper(),
-            "deny_regex": deny,
-            "search_hint": f"intitle:{brand}",
-        })
+        rows.append(
+            {
+                "brand": brand,
+                "aliases_regex": aliases,
+                "industry": industry or "brand",
+                "country": (country or "AF").upper(),
+                "deny_regex": deny,
+                "search_hint": f"intitle:{brand}",
+            }
+        )
 
     # 1) курируемый список — приоритет
     for item in CATALOG:
@@ -693,10 +813,18 @@ def build(dry_run: bool = False) -> int:
         by_industry[row["industry"]] = by_industry.get(row["industry"], 0) + 1
 
     print(f"Брендов в каталоге: {len(rows)}")
-    print("По странам: " + ", ".join(
-        f"{k}={v}" for k, v in sorted(by_country.items(), key=lambda x: -x[1])))
-    print("По отраслям: " + ", ".join(
-        f"{k}={v}" for k, v in sorted(by_industry.items(), key=lambda x: -x[1])))
+    print(
+        "По странам: "
+        + ", ".join(
+            f"{k}={v}" for k, v in sorted(by_country.items(), key=lambda x: -x[1])
+        )
+    )
+    print(
+        "По отраслям: "
+        + ", ".join(
+            f"{k}={v}" for k, v in sorted(by_industry.items(), key=lambda x: -x[1])
+        )
+    )
     if problems:
         print(f"[warn] проблемных записей: {len(problems)}")
         for p in problems:
@@ -708,10 +836,17 @@ def build(dry_run: bool = False) -> int:
 
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     with OUT_CSV.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=[
-            "brand", "aliases_regex", "industry", "country",
-            "deny_regex", "search_hint",
-        ])
+        writer = csv.DictWriter(
+            fh,
+            fieldnames=[
+                "brand",
+                "aliases_regex",
+                "industry",
+                "country",
+                "deny_regex",
+                "search_hint",
+            ],
+        )
         writer.writeheader()
         writer.writerows(rows)
     print(f"Записано: {OUT_CSV}")
@@ -720,8 +855,9 @@ def build(dry_run: bool = False) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dry-run", action="store_true",
-                        help="только отчёт, без записи CSV")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="только отчёт, без записи CSV"
+    )
     args = parser.parse_args()
     build(dry_run=args.dry_run)
 

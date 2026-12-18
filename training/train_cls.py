@@ -13,6 +13,7 @@
 Метрики считаются на val и test: top-1, top-5, macro-F1 и confusion matrix.
 Без них критерий «обучение» не закрыть — одного train loss недостаточно.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,8 +35,13 @@ from etl.common import load_settings
 
 
 class BrandDataset(Dataset):
-    def __init__(self, meta: pd.DataFrame, img_size: int, train: bool,
-                 label_map: dict[str, int] | None = None):
+    def __init__(
+        self,
+        meta: pd.DataFrame,
+        img_size: int,
+        train: bool,
+        label_map: dict[str, int] | None = None,
+    ):
         self.meta = meta.reset_index(drop=True)
         if label_map is None:
             self.classes = sorted(meta.brand.unique())
@@ -46,20 +52,27 @@ class BrandDataset(Dataset):
             self.label_map = label_map
             self.classes = sorted(label_map, key=label_map.get)
         if train:
-            aug = [transforms.RandomResizedCrop(img_size, scale=(0.7, 1.0)),
-                   transforms.ColorJitter(0.2, 0.2, 0.2),
-                   transforms.RandomRotation(10),
-                   transforms.RandomHorizontalFlip()]
+            aug = [
+                transforms.RandomResizedCrop(img_size, scale=(0.7, 1.0)),
+                transforms.ColorJitter(0.2, 0.2, 0.2),
+                transforms.RandomRotation(10),
+                transforms.RandomHorizontalFlip(),
+            ]
         else:
             # val/test обязаны быть детерминированными. Раньше аугментации
             # применялись и здесь (только без flip), из-за чего метрики
             # занижались: модель оценивалась на случайных кропах и поворотах.
-            aug = [transforms.Resize(int(img_size * 1.14)),
-                   transforms.CenterCrop(img_size)]
+            aug = [
+                transforms.Resize(int(img_size * 1.14)),
+                transforms.CenterCrop(img_size),
+            ]
         self.tf = transforms.Compose(
-            aug + [transforms.ToTensor(),
-                   transforms.Normalize([0.485, 0.456, 0.406],
-                                        [0.229, 0.224, 0.225])])
+            aug
+            + [
+                transforms.ToTensor(),
+                transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+            ]
+        )
 
     def __len__(self):
         return len(self.meta)
@@ -130,8 +143,14 @@ def load_manifest(stage: str, manifest: str | None = None) -> pd.DataFrame:
 
 
 @torch.no_grad()
-def evaluate(model, df: pd.DataFrame, label_map: dict[str, int],
-             img_size: int, device: str, batch: int) -> dict:
+def evaluate(
+    model,
+    df: pd.DataFrame,
+    label_map: dict[str, int],
+    img_size: int,
+    device: str,
+    batch: int,
+) -> dict:
     """top-1, top-5, macro-F1 и confusion matrix на подвыборке.
 
     macro-F1 считается по классам, которые реально есть в подвыборке:
@@ -199,14 +218,21 @@ def evaluate(model, df: pd.DataFrame, label_map: dict[str, int],
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", choices=["pretrain", "finetune"], required=True)
-    ap.add_argument("--epochs", type=int, default=None,
-                    help="переопределить число эпох из settings")
-    ap.add_argument("--min-class-size", type=int, default=1,
-                    help="оставить классы с не менее N фото в train "
-                         "(long-tail: при N=1 медиана 3 фото на класс)")
-    ap.add_argument("--manifest", default=None,
-                    help="путь к манифесту сплитов "
-                         "(по умолчанию data/curated/splits.parquet)")
+    ap.add_argument(
+        "--epochs", type=int, default=None, help="переопределить число эпох из settings"
+    )
+    ap.add_argument(
+        "--min-class-size",
+        type=int,
+        default=1,
+        help="оставить классы с не менее N фото в train "
+        "(long-tail: при N=1 медиана 3 фото на класс)",
+    )
+    ap.add_argument(
+        "--manifest",
+        default=None,
+        help="путь к манифесту сплитов " "(по умолчанию data/curated/splits.parquet)",
+    )
     args = ap.parse_args()
 
     settings = load_settings()["models"]["cls"]
@@ -226,7 +252,7 @@ def main() -> None:
         n = len(shuffled)
         n_val = max(1, int(n * 0.15))
         train_df = shuffled.iloc[: n - n_val].reset_index(drop=True)
-        val_df = shuffled.iloc[n - n_val:].reset_index(drop=True)
+        val_df = shuffled.iloc[n - n_val :].reset_index(drop=True)
         test_df = val_df
     if train_df.empty:
         raise SystemExit("нет строк со split=train")
@@ -241,18 +267,26 @@ def main() -> None:
         train_df = train_df[train_df.brand.isin(keep)].reset_index(drop=True)
         val_df = val_df[val_df.brand.isin(keep)].reset_index(drop=True)
         test_df = test_df[test_df.brand.isin(keep)].reset_index(drop=True)
-        print(f"min-class-size={args.min_class_size}: отброшено "
-              f"{dropped} классов, осталось {len(keep)}")
+        print(
+            f"min-class-size={args.min_class_size}: отброшено "
+            f"{dropped} классов, осталось {len(keep)}"
+        )
     if train_df.empty:
         raise SystemExit("после фильтра по min-class-size не осталось классов")
 
-    print(f"{args.stage}: train {len(train_df)}, val {len(val_df)}, "
-          f"test {len(test_df)}, классов {train_df.brand.nunique()}, "
-          f"device {device}")
+    print(
+        f"{args.stage}: train {len(train_df)}, val {len(val_df)}, "
+        f"test {len(test_df)}, классов {train_df.brand.nunique()}, "
+        f"device {device}"
+    )
 
     ds = BrandDataset(train_df, settings["img_size"], train=True)
-    epochs = args.epochs or settings[
-        "epochs_pretrain" if args.stage == "pretrain" else "epochs_finetune"]
+    epochs = (
+        args.epochs
+        or settings[
+            "epochs_pretrain" if args.stage == "pretrain" else "epochs_finetune"
+        ]
+    )
 
     # class weights: long-tail бренды с 1-3 фото
     counts = train_df.brand.value_counts()
@@ -261,12 +295,19 @@ def main() -> None:
 
     # num_workers=0 на малом числе ядер: воркеры DataLoader дублируют
     # процесс и на 4 ядрах VPS отнимают память у самой модели
-    dl = DataLoader(ds, batch_size=settings["batch"], sampler=sampler,
-                    num_workers=0, pin_memory=(device == "cuda"))
+    dl = DataLoader(
+        ds,
+        batch_size=settings["batch"],
+        sampler=sampler,
+        num_workers=0,
+        pin_memory=(device == "cuda"),
+    )
 
     import timm
-    model = timm.create_model(settings["arch"], pretrained=True,
-                              num_classes=len(ds.classes)).to(device)
+
+    model = timm.create_model(
+        settings["arch"], pretrained=True, num_classes=len(ds.classes)
+    ).to(device)
 
     # Двухстадийность должна быть настоящей: finetune стартует с весов
     # pretrain, а не с ImageNet. Голова не совпадёт по размеру (крупные
@@ -282,15 +323,15 @@ def main() -> None:
         prev = Path("models/cls/checkpoint_pretrain.pt")
         if prev.exists():
             state = torch.load(prev, map_location=device)
-            state = {k: v for k, v in state.items()
-                     if not k.startswith(HEAD_PREFIXES)}
+            state = {k: v for k, v in state.items() if not k.startswith(HEAD_PREFIXES)}
             missing, unexpected = model.load_state_dict(state, strict=False)
-            print(f"finetune: инициализация из {prev.name}, "
-                  f"пропущено {len(missing)} тензоров (голова), "
-                  f"неожиданных {len(unexpected)}")
+            print(
+                f"finetune: инициализация из {prev.name}, "
+                f"пропущено {len(missing)} тензоров (голова), "
+                f"неожиданных {len(unexpected)}"
+            )
         else:
-            print("finetune: checkpoint_pretrain.pt не найден — "
-                  "стартую с ImageNet")
+            print("finetune: checkpoint_pretrain.pt не найден — " "стартую с ImageNet")
 
     # label_smoothing 0.1 при 64 классах и 3 фото на класс слишком сильно
     # сглаживает цель: loss стоял на ln(64)=4.16 (равномерное распределение)
@@ -298,8 +339,7 @@ def main() -> None:
     opt = torch.optim.AdamW(model.parameters(), lr=settings["lr"])
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
     use_amp = device == "cuda"
-    scaler = torch.amp.GradScaler("cuda" if use_amp else "cpu",
-                                  enabled=use_amp)
+    scaler = torch.amp.GradScaler("cuda" if use_amp else "cpu", enabled=use_amp)
 
     history, t0 = [], time.time()
     for epoch in range(epochs):
@@ -308,8 +348,7 @@ def main() -> None:
         for x, y in dl:
             x, y = x.to(device), y.to(device)
             opt.zero_grad()
-            with torch.amp.autocast("cuda" if use_amp else "cpu",
-                                    enabled=use_amp):
+            with torch.amp.autocast("cuda" if use_amp else "cpu", enabled=use_amp):
                 out = model(x)
                 loss = criterion(out, y)
             scaler.scale(loss).backward()
@@ -319,13 +358,22 @@ def main() -> None:
             correct += (out.argmax(1) == y).sum().item()
             tot += len(y)
         sched.step()
-        rec = {"epoch": epoch + 1, "loss": round(loss_sum / tot, 4),
-               "train_top1": round(correct / tot, 4),
-               "elapsed_s": round(time.time() - t0, 1)}
+        rec = {
+            "epoch": epoch + 1,
+            "loss": round(loss_sum / tot, 4),
+            "train_top1": round(correct / tot, 4),
+            "elapsed_s": round(time.time() - t0, 1),
+        }
         # валидация каждую эпоху: без неё не видно переобучения на long-tail
         if val_df is not None and not val_df.empty:
-            v = evaluate(model, val_df, ds.label_map, settings["img_size"],
-                         device, settings["batch"])
+            v = evaluate(
+                model,
+                val_df,
+                ds.label_map,
+                settings["img_size"],
+                device,
+                settings["batch"],
+            )
             rec["val_top1"] = v.get("top1")
             rec["val_top5"] = v.get("top5")
             rec["val_macro_f1"] = v.get("macro_f1")
@@ -339,33 +387,42 @@ def main() -> None:
     with open("models/cls/classes.json", "w", encoding="utf-8") as fh:
         json.dump(ds.classes, fh, ensure_ascii=False)
 
-    val_metrics = evaluate(model, val_df, ds.label_map, settings["img_size"],
-                           device, settings["batch"])
-    test_metrics = evaluate(model, test_df, ds.label_map, settings["img_size"],
-                            device, settings["batch"])
+    val_metrics = evaluate(
+        model, val_df, ds.label_map, settings["img_size"], device, settings["batch"]
+    )
+    test_metrics = evaluate(
+        model, test_df, ds.label_map, settings["img_size"], device, settings["batch"]
+    )
 
     Path("data/metrics").mkdir(parents=True, exist_ok=True)
     out = {
-        "stage": args.stage, "arch": settings["arch"],
+        "stage": args.stage,
+        "arch": settings["arch"],
         # img_size и batch попадают в метрики намеренно: без них нельзя
         # воспроизвести замер, а чекпоинт, обученный на 224, при оценке
         # на 160 даёт другую цифру (проверено: 0.587 против 0.573).
-        "img_size": settings["img_size"], "batch": settings["batch"],
+        "img_size": settings["img_size"],
+        "batch": settings["batch"],
         "min_class_size": args.min_class_size,
         "n_classes": len(ds.classes),
-        "n_train": len(train_df), "n_val": len(val_df), "n_test": len(test_df),
-        "device": device, "epochs": epochs,
+        "n_train": len(train_df),
+        "n_val": len(val_df),
+        "n_test": len(test_df),
+        "device": device,
+        "epochs": epochs,
         "history": history,
-        "val": val_metrics, "test": test_metrics,
+        "val": val_metrics,
+        "test": test_metrics,
         "train_seconds": round(time.time() - t0, 1),
     }
-    with open(f"data/metrics/cls_{args.stage}.json", "w",
-              encoding="utf-8") as fh:
+    with open(f"data/metrics/cls_{args.stage}.json", "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=2, ensure_ascii=False)
-    print(f"\nИТОГ {args.stage}: test top1={test_metrics.get('top1')}, "
-          f"top5={test_metrics.get('top5')}, "
-          f"macroF1={test_metrics.get('macro_f1')}, "
-          f"{out['train_seconds']} с")
+    print(
+        f"\nИТОГ {args.stage}: test top1={test_metrics.get('top1')}, "
+        f"top5={test_metrics.get('top5')}, "
+        f"macroF1={test_metrics.get('macro_f1')}, "
+        f"{out['train_seconds']} с"
+    )
 
 
 if __name__ == "__main__":

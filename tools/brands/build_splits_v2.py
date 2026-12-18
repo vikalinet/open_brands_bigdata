@@ -4,6 +4,7 @@
 а плотность примеров на класс увеличивается. Сплиты OFF-фото распределяются
 стратифицированно по бренду (продукты независимы, утечки pHash нет).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -31,7 +32,8 @@ def build(seed: int = 42) -> pd.DataFrame:
     off["commercial_ok"] = False
     off["author"] = "Open Food Facts contributors"
     off["source_url"] = off["code"].map(
-        lambda c: f"https://world.openfoodfacts.org/product/{c}")
+        lambda c: f"https://world.openfoodfacts.org/product/{c}"
+    )
     off["width"] = 0
     off["height"] = 0
     off["status"] = "ok"
@@ -54,7 +56,7 @@ def build(seed: int = 42) -> pd.DataFrame:
         n_val = max(1, int(round(n * 0.15))) if n >= 4 else 0
         split = np.array(["train"] * n, dtype=object)
         split[:n_val] = "val"
-        split[n_val:n_val + n_test] = "test"
+        split[n_val : n_val + n_test] = "test"
         group["split"] = split
         parts.append(group)
 

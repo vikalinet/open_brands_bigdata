@@ -8,6 +8,7 @@
     («один объект — разные ракурсы» попадают в один сплит);
   - №3 мелкий текст: bbox текста бренда должен быть >= min_text_height_px.
 """
+
 from __future__ import annotations
 
 import json
@@ -29,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENRICHED = ROOT / "data" / "staged" / "candidates_meta_enriched.parquet"
 CURATED = ROOT / "data" / "curated"
 OCR_CACHE = ROOT / "data" / "staged" / "ocr_gate_results.jsonl"
+
 
 def _safe_name(name: str) -> str:
     return re.sub(r"[^\w.\-]+", "_", str(name).strip()).strip("_") or "unknown"
@@ -99,9 +101,14 @@ def phash_cluster(images: pd.DataFrame, threshold: int) -> pd.Series:
     for key in sorted(buckets):
         cands = buckets[key] + buckets.get(key - 1, []) + buckets.get(key + 1, [])
         for f in buckets[key]:
-            placed = next((cluster[c] for c in cands
-                           if c in cluster and c != f
-                           and hashes[f] - hashes[c] <= threshold), None)
+            placed = next(
+                (
+                    cluster[c]
+                    for c in cands
+                    if c in cluster and c != f and hashes[f] - hashes[c] <= threshold
+                ),
+                None,
+            )
             if placed is None:
                 cid += 1
                 placed = cid
@@ -115,8 +122,7 @@ _MIN_H = 24
 _MAX_SIDE = 960
 
 
-def _worker_init(patterns: dict[str, list[str]], min_h: int,
-                 max_side: int) -> None:
+def _worker_init(patterns: dict[str, list[str]], min_h: int, max_side: int) -> None:
     """Инициализация OCR в дочернем процессе.
 
     RapidOCR держит onnxruntime-сессию и не потокобезопасен, поэтому
@@ -133,6 +139,7 @@ def _worker_init(patterns: dict[str, list[str]], min_h: int,
     """
     global _OCR, _PATTERNS, _MIN_H, _MAX_SIDE
     from rapidocr_onnxruntime import RapidOCR
+
     _OCR = RapidOCR(intra_op_num_threads=1)
     _PATTERNS = patterns
     _MIN_H = min_h
@@ -157,14 +164,16 @@ def _check_one(item) -> dict | None:
     file, brand = item
     try:
         result = _ocr_image(file)
-        if not brand_seen_on_image(result or [], _PATTERNS.get(brand, [brand]),
-                                   _MIN_H):
+        if not brand_seen_on_image(result or [], _PATTERNS.get(brand, [brand]), _MIN_H):
             reason = "no_text" if not result else "no_match"
-            return {"file": file, "brand": brand, "ocr_ok": False,
-                    "reason": reason}
+            return {"file": file, "brand": brand, "ocr_ok": False, "reason": reason}
     except Exception as exc:
-        return {"file": file, "brand": brand, "ocr_ok": False,
-                "reason": f"error:{type(exc).__name__}"}
+        return {
+            "file": file,
+            "brand": brand,
+            "ocr_ok": False,
+            "reason": f"error:{type(exc).__name__}",
+        }
     return {"file": file, "brand": brand, "ocr_ok": True, "reason": "ok"}
 
 
@@ -180,7 +189,9 @@ def main() -> None:
     patterns: dict[str, list[str]] = {}
     for brand in meta["brand"].unique():
         pats = [re.escape(brand)]
-        raw_alias = catalog.loc[brand, "aliases_regex"] if brand in catalog.index else ""
+        raw_alias = (
+            catalog.loc[brand, "aliases_regex"] if brand in catalog.index else ""
+        )
         if isinstance(raw_alias, str) and raw_alias.strip():
             pats.append(raw_alias)
         patterns[brand] = pats
@@ -209,7 +220,8 @@ def main() -> None:
     # на 6 физических ядрах 6 процессов по 1 потоку быстрее, чем 4 процесса
     # с пулом потоков внутри: потоки дерутся за ядра и дают лишь ×1.5
     workers = int(settings["ocr"].get("workers", 0)) or max(
-        1, min(6, (os.cpu_count() or 2) // 2))
+        1, min(6, (os.cpu_count() or 2) // 2)
+    )
     from concurrent.futures import ProcessPoolExecutor
 
     def _flush(batch: list[dict]) -> None:
@@ -217,9 +229,11 @@ def main() -> None:
             for rec in batch:
                 fh.write(json.dumps(rec, ensure_ascii=False) + chr(10))
 
-    with ProcessPoolExecutor(max_workers=workers,
-                             initializer=_worker_init,
-                             initargs=(patterns, min_h, max_side)) as pool:
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        initializer=_worker_init,
+        initargs=(patterns, min_h, max_side),
+    ) as pool:
         buf: list[dict] = []
         for i, res in enumerate(pool.map(_check_one, todo, chunksize=8), 1):
             if res:
@@ -230,8 +244,9 @@ def main() -> None:
                 buf.clear()
             if i % 200 == 0:
                 n_ok = sum(1 for r in done.values() if r["ocr_ok"])
-                print(f"  обработано {len(done)}/{len(items)}, прошло {n_ok}",
-                      flush=True)
+                print(
+                    f"  обработано {len(done)}/{len(items)}, прошло {n_ok}", flush=True
+                )
         _flush(buf)
 
     kept = [r for r in done.values() if r["ocr_ok"]]
@@ -240,6 +255,7 @@ def main() -> None:
         return
     # причины отсева — полезная метрика для отчёта
     from collections import Counter
+
     reasons = Counter(r["reason"] for r in done.values() if not r["ocr_ok"])
     print(f"причины отсева: {dict(reasons.most_common())}", flush=True)
 
@@ -252,8 +268,7 @@ def main() -> None:
     # готовый результат теряется из-за одного отсутствующего файла.
     missing = [f for f in kept["file"] if not Path(f).exists()]
     if missing:
-        print(f"пропущено {len(missing)} файлов, отсутствующих на диске",
-              flush=True)
+        print(f"пропущено {len(missing)} файлов, отсутствующих на диске", flush=True)
         kept = kept[kept["file"].map(lambda f: Path(f).exists())]
     # industry нужна стадии 05 для партиционирования metadata.parquet
     kept["industry"] = kept["brand"].map(catalog["industry"]).fillna("unknown")
@@ -267,9 +282,12 @@ def main() -> None:
     n = len(clusters)
     n_tr = int(n * settings["splits"]["train"])
     n_val = int(n * settings["splits"]["val"])
-    assign = {c: s for c, s in zip(
-        clusters,
-        ["train"] * n_tr + ["val"] * n_val + ["test"] * (n - n_tr - n_val))}
+    assign = {
+        c: s
+        for c, s in zip(
+            clusters, ["train"] * n_tr + ["val"] * n_val + ["test"] * (n - n_tr - n_val)
+        )
+    }
     kept["split"] = kept["phash_cluster"].map(assign)
 
     CURATED.mkdir(parents=True, exist_ok=True)
@@ -287,11 +305,15 @@ def main() -> None:
                 out / (Path(row.file).stem + ".webp"), "WEBP", quality=85
             )
         except Exception as exc:
-            print(f"  не сконвертирован {Path(row.file).name}: "
-                  f"{type(exc).__name__}", flush=True)
-    print(f"кураторный датасет: {len(kept)} фото, "
-          f"{kept.brand.nunique()} брендов; сплиты: "
-          f"{kept.split.value_counts().to_dict()}")
+            print(
+                f"  не сконвертирован {Path(row.file).name}: " f"{type(exc).__name__}",
+                flush=True,
+            )
+    print(
+        f"кураторный датасет: {len(kept)} фото, "
+        f"{kept.brand.nunique()} брендов; сплиты: "
+        f"{kept.split.value_counts().to_dict()}"
+    )
 
 
 if __name__ == "__main__":

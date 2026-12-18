@@ -29,6 +29,7 @@ Aho-Corasick (pyahocorasick) выполняется за один проход �
 4. deny_regex бренда отсекает ложные срабатывания («Albany» — город).
 5. Запись партициями по первой букве (против small files на чтении).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,7 +40,6 @@ from pathlib import Path
 import ahocorasick
 import pandas as pd
 import pyarrow as pa
-import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -53,13 +53,15 @@ METRICS = ROOT / "data" / "metrics"
 # метасимволы регекса: алиас с любым из них в AC не кладём
 _REGEX_META = set("[](){}*+?\\|")
 
-SCHEMA = pa.schema([
-    ("img_name", pa.string()),
-    ("img_size", pa.int64()),
-    ("img_width", pa.int32()),
-    ("img_height", pa.int32()),
-    ("brand", pa.string()),
-])
+SCHEMA = pa.schema(
+    [
+        ("img_name", pa.string()),
+        ("img_size", pa.int64()),
+        ("img_width", pa.int32()),
+        ("img_height", pa.int32()),
+        ("brand", pa.string()),
+    ]
+)
 
 
 def _s(value) -> str:
@@ -99,9 +101,13 @@ class Matcher:
             alias = _s(row.get("aliases_regex"))
             if alias and alias.lower() != name.lower():
                 if _REGEX_META & set(alias):
-                    self.complex.append((
-                        re.compile(f"(?:{alias})", re.IGNORECASE), canon,
-                        self.deny_cache.get(deny) if deny else None))
+                    self.complex.append(
+                        (
+                            re.compile(f"(?:{alias})", re.IGNORECASE),
+                            canon,
+                            self.deny_cache.get(deny) if deny else None,
+                        )
+                    )
                     self._complex_raw.append(alias)
                 else:
                     literals.add(alias.lower())
@@ -109,8 +115,9 @@ class Matcher:
                 if lit:
                     # value: (длина литерала, canon, deny-regex|None)
                     self.auto.add_word(
-                        lit, (len(lit), canon,
-                              self.deny_cache.get(deny) if deny else None))
+                        lit,
+                        (len(lit), canon, self.deny_cache.get(deny) if deny else None),
+                    )
         self.auto.make_automaton()
         # 366 сложных алиасов, проверяемых по одному, давали ~2.7 тыс. строк/с
         # (12 мин на 1.93 млн). Один объединённый паттерн отсекает почти все
@@ -119,7 +126,9 @@ class Matcher:
         # (?i), объединение падает с "global flags not at the start"
         self.complex_any = (
             re.compile("(?:" + "|".join(self._complex_raw) + ")", re.IGNORECASE)
-            if self._complex_raw else None)
+            if self._complex_raw
+            else None
+        )
 
     @staticmethod
     def _word_boundaries(name: str, start: int, end: int) -> bool:
@@ -161,8 +170,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dump", default=str(PARSED), help="каталог Parquet со стадии 01")
     ap.add_argument("--out", default=str(OUT), help="каталог Parquet-кандидатов")
-    ap.add_argument("--chunk", type=int, default=500_000,
-                    help="строк на батч при записи")
+    ap.add_argument(
+        "--chunk", type=int, default=500_000, help="строк на батч при записи"
+    )
     args = ap.parse_args()
 
     settings = load_settings()
@@ -177,6 +187,7 @@ def main() -> None:
 
     # канонизация с прогрессом: 1.93 млн строк идут несколько минут
     import time
+
     names = df["img_name"].tolist()
     brands: list[str | None] = []
     t0 = time.time()
@@ -184,9 +195,11 @@ def main() -> None:
     for i, name in enumerate(names):
         brands.append(matcher(name))
         if (i + 1) % step == 0:
-            print(f"  канонизировано {i + 1:,} / {len(names):,} "
-                  f"({(i + 1) / max(time.time() - t0, 1e-9):,.0f} строк/с)",
-                  flush=True)
+            print(
+                f"  канонизировано {i + 1:,} / {len(names):,} "
+                f"({(i + 1) / max(time.time() - t0, 1e-9):,.0f} строк/с)",
+                flush=True,
+            )
     df["brand"] = brands
     df = df[df["brand"].notna()]
     print(f"с брендом: {len(df):,}".replace(",", " "))
@@ -199,16 +212,20 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     df["first_letter"] = df["img_name"].map(_first_letter)
-    df = df[["img_name", "img_size", "img_width", "img_height", "brand",
-             "first_letter"]]
-    df.to_parquet(out, partition_cols=["first_letter"], index=False,
-                  compression="zstd")
+    df = df[
+        ["img_name", "img_size", "img_width", "img_height", "brand", "first_letter"]
+    ]
+    df.to_parquet(out, partition_cols=["first_letter"], index=False, compression="zstd")
     print(f"записано партиций: {df['first_letter'].nunique()}")
 
     # метрика: кандидатов на бренд
     METRICS.mkdir(parents=True, exist_ok=True)
-    stats = (df.groupby("brand").size().reset_index(name="count")
-               .sort_values("count", ascending=False))
+    stats = (
+        df.groupby("brand")
+        .size()
+        .reset_index(name="count")
+        .sort_values("count", ascending=False)
+    )
     stats.to_csv(METRICS / "candidates_per_brand.csv", index=False)
     print(f"брендов: {len(stats)}")
     print(stats.head(20).to_string(index=False))

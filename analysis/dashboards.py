@@ -3,6 +3,7 @@
 Генерирует PNG в `reports/figures/` из метаданных и метрик.
 Материал для отчёта, презентации и раздела «итоговые визуализации».
 """
+
 from __future__ import annotations
 
 import json
@@ -64,8 +65,10 @@ def fig_training_curves():
     if not plotted:
         plt.close()
         return
-    plt.xlabel("эпоха"); plt.ylabel("top-1 на валидации")
-    plt.legend(); plt.title("Кривые обучения")
+    plt.xlabel("эпоха")
+    plt.ylabel("top-1 на валидации")
+    plt.legend()
+    plt.title("Кривые обучения")
     plt.tight_layout()
     plt.savefig(FIG / "training_curves.png", dpi=150)
     plt.close()
@@ -79,7 +82,8 @@ def fig_spark_local_vs_cluster():
     times = json.loads(p.read_text())
     plt.figure(figsize=(5, 4))
     plt.bar(times.keys(), times.values(), color=["#c44e52", "#55a868"])
-    plt.ylabel("секунды"); plt.title("Spark: один узел vs кластер")
+    plt.ylabel("секунды")
+    plt.title("Spark: один узел vs кластер")
     plt.savefig(FIG / "spark_local_vs_cluster.png", dpi=150)
     plt.close()
 
@@ -107,8 +111,9 @@ def fig_confusion_matrix():
     top = df.sum(axis=1).sort_values(ascending=False).head(20).index
     df = df.loc[top, top]
     plt.figure(figsize=(12, 10))
-    sns.heatmap(df, annot=True, fmt="d", cmap="Blues", cbar=False,
-                annot_kws={"size": 7})
+    sns.heatmap(
+        df, annot=True, fmt="d", cmap="Blues", cbar=False, annot_kws={"size": 7}
+    )
     plt.title("Confusion matrix (20 самых населённых брендов, test)")
     plt.xlabel("предсказано")
     plt.ylabel("истинный бренд")
@@ -143,8 +148,9 @@ def fig_catalog_industries():
     df = pd.read_csv(p)
     counts = df["industry"].value_counts()
     plt.figure(figsize=(8, 6))
-    plt.pie(counts.values, labels=counts.index, autopct="%1.0f%%",
-            textprops={"fontsize": 9})
+    plt.pie(
+        counts.values, labels=counts.index, autopct="%1.0f%%", textprops={"fontsize": 9}
+    )
     plt.title(f"Отрасли каталога ({len(df)} брендов)")
     plt.tight_layout()
     plt.savefig(FIG / "catalog_industries.png", dpi=150)
@@ -197,7 +203,8 @@ def fig_brands_curated():
     counts = df["brand"].value_counts().head(30)
     plt.figure(figsize=(10, 8))
     sns.barplot(x=counts.values, y=counts.index, color="#55a868")
-    plt.xlabel("фото"); plt.ylabel("бренд")
+    plt.xlabel("фото")
+    plt.ylabel("бренд")
     plt.title("Curated-датасет: фото на бренд (топ-30)")
     plt.tight_layout()
     plt.savefig(FIG / "brands_curated.png", dpi=150)
@@ -248,7 +255,8 @@ def fig_license_by_industry():
     if ct.empty:
         return
     ct.plot(kind="barh", stacked=True, figsize=(9, 6), colormap="tab10")
-    plt.xlabel("фото"); plt.title("Лицензии по отраслям")
+    plt.xlabel("фото")
+    plt.title("Лицензии по отраслям")
     plt.tight_layout()
     plt.savefig(FIG / "license_by_industry.png", dpi=150)
     plt.close()
@@ -262,8 +270,11 @@ def fig_experiments_comparison():
     data = json.loads(p.read_text(encoding="utf-8"))
     # clean-подмножество считается на другом (меньшем) тесте — в общее
     # сравнение полных прогонов его не ставим
-    rows = [(e["name"], float(e["top1"]), int(e.get("classes", 0)))
-            for e in data["experiments"] if "clean" not in e["name"]]
+    rows = [
+        (e["name"], float(e["top1"]), int(e.get("classes", 0)))
+        for e in data["experiments"]
+        if "clean" not in e["name"]
+    ]
     rows.sort(key=lambda r: r[1])
     names = [f"{n} ({c} кл.)" for n, _, c in rows]
     values = [v for _, v, _ in rows]
@@ -273,8 +284,13 @@ def fig_experiments_comparison():
     plt.xlabel("top-1 на тестовой выборке")
     plt.title("Сравнение экспериментов классификатора")
     for bar, value in zip(bars, values):
-        plt.text(value + 0.01, bar.get_y() + bar.get_height() / 2,
-                 f"{value:.3f}", va="center", fontsize=9)
+        plt.text(
+            value + 0.01,
+            bar.get_y() + bar.get_height() / 2,
+            f"{value:.3f}",
+            va="center",
+            fontsize=9,
+        )
     plt.tight_layout()
     plt.savefig(FIG / "experiments_comparison.png", dpi=150)
     plt.close()

@@ -18,6 +18,7 @@
 Фиксы HANDOVER §4 закрыты; схема объявлена явно (пункт критерия «определение
 схемы») — это ещё и ускоряет чтение 13-гигабайтного JSONL.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,6 +49,7 @@ IMG_BASE = "https://images.openfoodfacts.org/images/products/"
 
 # ── Схема (пункт критерия «определение схемы») ───────────────────────────────
 
+
 def off_schema() -> StructType:
     """Явная схема нужных полей дампа.
 
@@ -55,45 +57,70 @@ def off_schema() -> StructType:
     13 ГБ дважды, а авто-схема раздула бы images в сотни полей
     (upload-ид «1»…«40» и все языки).
     """
-    rev_struct = StructType([
-        StructField("rev", StringType()),
-        StructField("imgid", StringType()),
-    ])
-    return StructType([
-        StructField("code", StringType()),
-        StructField("brands", StringType()),
-        StructField("brands_tags", ArrayType(StringType())),
-        StructField("countries", StringType()),
-        StructField("countries_tags", ArrayType(StringType())),
-        StructField("image_front_url", StringType()),   # есть в API, нет в дампе
-        StructField("image_small_url", StringType()),   # то же
-        StructField("images", StructType([
-            StructField("selected", StructType([
-                StructField("front", MapType(StringType(), rev_struct)),
-            ])),
-            StructField("uploaded", MapType(StringType(), StructType([
-                StructField("uploader", StringType()),
-            ]))),
-        ])),
-    ])
+    rev_struct = StructType(
+        [
+            StructField("rev", StringType()),
+            StructField("imgid", StringType()),
+        ]
+    )
+    return StructType(
+        [
+            StructField("code", StringType()),
+            StructField("brands", StringType()),
+            StructField("brands_tags", ArrayType(StringType())),
+            StructField("countries", StringType()),
+            StructField("countries_tags", ArrayType(StringType())),
+            StructField("image_front_url", StringType()),  # есть в API, нет в дампе
+            StructField("image_small_url", StringType()),  # то же
+            StructField(
+                "images",
+                StructType(
+                    [
+                        StructField(
+                            "selected",
+                            StructType(
+                                [
+                                    StructField(
+                                        "front", MapType(StringType(), rev_struct)
+                                    ),
+                                ]
+                            ),
+                        ),
+                        StructField(
+                            "uploaded",
+                            MapType(
+                                StringType(),
+                                StructType(
+                                    [
+                                        StructField("uploader", StringType()),
+                                    ]
+                                ),
+                            ),
+                        ),
+                    ]
+                ),
+            ),
+        ]
+    )
 
 
 # ── Построение URL front-фото из images.selected.front ───────────────────────
 
+
 def front_url_expr(img_size: int = 400):
     """Колонка со ссылкой на фото упаковки (или None, если front-фото нет)."""
     front = F.col("images.selected.front")
-    lang = (
-        F.when(front.getItem("en").isNotNull(), F.lit("en"))
-         .otherwise(F.element_at(F.map_keys(front), 1))
+    lang = F.when(front.getItem("en").isNotNull(), F.lit("en")).otherwise(
+        F.element_at(F.map_keys(front), 1)
     )
     rev = F.coalesce(
         front.getItem("en").getField("rev"),
         F.element_at(F.map_values(front), 1).getField("rev"),
     )
     # код → путь: GTIN дополняем нулями до 13 знаков, режем 3/3/3/остаток
-    code = (F.when(F.length("code") >= 13, F.col("code"))
-            .otherwise(F.lpad(F.col("code"), 13, "0")))
+    code = F.when(F.length("code") >= 13, F.col("code")).otherwise(
+        F.lpad(F.col("code"), 13, "0")
+    )
     path = F.concat_ws(
         "/",
         F.substring(code, 1, 3),
@@ -102,12 +129,18 @@ def front_url_expr(img_size: int = 400):
         F.substring(code, 10, F.length(code) - 9),
     )
     return F.concat(
-        F.lit(IMG_BASE), path, F.lit("/front_"), lang,
-        F.lit("."), rev, F.lit(f".{img_size}.jpg"),
+        F.lit(IMG_BASE),
+        path,
+        F.lit("/front_"),
+        lang,
+        F.lit("."),
+        rev,
+        F.lit(f".{img_size}.jpg"),
     )
 
 
 # ── Каталог брендов → регекс и канонические имена ────────────────────────────
+
 
 def _build_country_pattern(countries: list[str]) -> str:
     """Регекс для countries-строки (HANDOVER §4, п.1)."""
@@ -151,8 +184,10 @@ def _build_brand_patterns(catalog) -> str:
         elif _s(b):
             parts.append(re.escape(_s(b)))
     if not parts:
-        raise ValueError("каталог брендов пуст — фильтр соберёт всё; "
-                         "проверьте config/brands_catalog.csv")
+        raise ValueError(
+            "каталог брендов пуст — фильтр соберёт всё; "
+            "проверьте config/brands_catalog.csv"
+        )
     raw = "(?i)" + "|".join(parts)
     try:  # битый алиас-регекс иначе уронит весь прогон на анализе
         re.compile(raw)
@@ -237,19 +272,24 @@ def brand_expr(rules) -> "F.Column":
     Правила идут в порядке убывания длины алиаса, поэтому when() сам
     обеспечивает приоритет «First National Bank» > «FNB».
     """
-    hay = F.concat_ws(" || ", F.lower(F.coalesce(F.col("brands"), F.lit(""))),
-                      _tags_clean_expr())
+    hay = F.concat_ws(
+        " || ", F.lower(F.coalesce(F.col("brands"), F.lit(""))), _tags_clean_expr()
+    )
     expr = None
     for pat, canon, deny in rules:
         cond = hay.rlike(pat.pattern)
         if deny is not None:
             cond = cond & ~hay.rlike(deny.pattern)
-        expr = (F.when(cond, F.lit(canon)) if expr is None
-                else expr.when(cond, F.lit(canon)))
+        expr = (
+            F.when(cond, F.lit(canon))
+            if expr is None
+            else expr.when(cond, F.lit(canon))
+        )
     return expr.otherwise(F.lit(None)) if expr is not None else F.lit(None)
 
 
 # ── Скачивание ───────────────────────────────────────────────────────────────
+
 
 def _download_one(job):
     """Скачать одно фото. Возвращает (code, path|None)."""
@@ -273,21 +313,38 @@ def _download_one(job):
 
 # ── Основная функция ─────────────────────────────────────────────────────────
 
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dump", default="data/raw/openfoodfacts/products.jsonl.gz")
-    ap.add_argument("--limit-total", type=int, default=0,
-                    help="обрезать выборку до N записей (тестовый прогон)")
-    ap.add_argument("--no-download", action="store_true",
-                    help="только отфильтровать и записать Parquet")
+    ap.add_argument(
+        "--limit-total",
+        type=int,
+        default=0,
+        help="обрезать выборку до N записей (тестовый прогон)",
+    )
+    ap.add_argument(
+        "--no-download",
+        action="store_true",
+        help="только отфильтровать и записать Parquet",
+    )
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--count-stages", action="store_true",
-                    help="count sizes after each stage (each count = full scan of the 13 GB dump;"
-                         "enable only when the ETL report needs the numbers)")
-    ap.add_argument("--any-country", action="store_true",
-                    help="skip country filter (global brand catalog slice)")
-    ap.add_argument("--count-only", action="store_true",
-                    help="count only: no parquet write (needs winutils on Windows)")
+    ap.add_argument(
+        "--count-stages",
+        action="store_true",
+        help="count sizes after each stage (each count = full scan of the 13 GB dump;"
+        "enable only when the ETL report needs the numbers)",
+    )
+    ap.add_argument(
+        "--any-country",
+        action="store_true",
+        help="skip country filter (global brand catalog slice)",
+    )
+    ap.add_argument(
+        "--count-only",
+        action="store_true",
+        help="count only: no parquet write (needs winutils on Windows)",
+    )
     args = ap.parse_args()
 
     settings = load_settings()
@@ -345,24 +402,35 @@ def main() -> None:
         F.element_at(F.map_values(F.col("images.uploaded")), 1).getField("uploader"),
     )
 
-    keep = ["code", "brand", "brands", "brands_tags", "countries",
-            "image_url", "photo_uploader"]
+    keep = [
+        "code",
+        "brand",
+        "brands",
+        "brands_tags",
+        "countries",
+        "image_url",
+        "photo_uploader",
+    ]
 
     # 6. балансировка: не более max_per_brand на бренд (п.6 HANDOVER)
     w = Window.partitionBy("brand").orderBy(F.rand(seed=42))
-    df = (df.withColumn("rn", F.row_number().over(w))
-            .where(F.col("rn") <= int(off["max_per_brand"]))
-            .drop("rn"))
+    df = (
+        df.withColumn("rn", F.row_number().over(w))
+        .where(F.col("rn") <= int(off["max_per_brand"]))
+        .drop("rn")
+    )
 
     if args.limit_total:
         df = df.orderBy(F.rand(seed=7)).limit(args.limit_total)
 
     # 5. лицензия: per-photo лицензии в дампе нет → консервативно research
-    df = (df.withColumn("license", F.lit("ODbL (данные) + фото CC BY-SA (per-photo нет)"))
-            .withColumn("commercial_ok", F.lit(False))
-            .withColumn("domain", F.lit("product"))
-            .select(keep + ["license", "commercial_ok", "domain"])
-            .cache())
+    df = (
+        df.withColumn("license", F.lit("ODbL (данные) + фото CC BY-SA (per-photo нет)"))
+        .withColumn("commercial_ok", F.lit(False))
+        .withColumn("domain", F.lit("product"))
+        .select(keep + ["license", "commercial_ok", "domain"])
+        .cache()
+    )
 
     n_final = df.count()
     n_brands = df.select("brand").distinct().count()
@@ -371,8 +439,7 @@ def main() -> None:
         spark.stop()
         return
     df.write.mode("overwrite").partitionBy("brand").parquet(staged_off)
-    print(f"в выборке: продуктов={n_final:,} брендов={n_brands}"
-          .replace(",", " "))
+    print(f"в выборке: продуктов={n_final:,} брендов={n_brands}".replace(",", " "))
     print(f"Parquet: {staged_off}")
 
     if args.no_download:
@@ -394,10 +461,12 @@ def main() -> None:
 
     downloaded = [
         {"code": r.code, "brand": r.brand, "file": results[r.code]}
-        for r in rows if results.get(r.code)
+        for r in rows
+        if results.get(r.code)
     ]
-    pd.DataFrame(downloaded).to_parquet("data/staged/off_downloaded.parquet",
-                                        index=False)
+    pd.DataFrame(downloaded).to_parquet(
+        "data/staged/off_downloaded.parquet", index=False
+    )
 
     print(f"скачано фото: {len(downloaded):,} из {len(rows):,}".replace(",", " "))
     print("метаданные скачанного: data/staged/off_downloaded.parquet")

@@ -3,6 +3,7 @@
 train_cls печатает по строке на эпоху в формате словаря Python; здесь они
 собираются в data/metrics/histories.json для графиков отчёта.
 """
+
 from __future__ import annotations
 
 import ast
@@ -37,8 +38,7 @@ def main() -> None:
                     continue
         result[name] = rows
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1),
-                   encoding="utf-8")
+    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     print({k: len(v) for k, v in result.items()})
 
 

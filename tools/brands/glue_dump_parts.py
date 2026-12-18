@@ -9,6 +9,7 @@
 Запуск:
     python tools/brands/glue_dump_parts.py
 """
+
 from __future__ import annotations
 
 import sys

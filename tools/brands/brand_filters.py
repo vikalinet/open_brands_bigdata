@@ -21,7 +21,9 @@ BRANDS = {
     "MTN": {
         "country": "South Africa",
         "match": r"\bMTN\b",
-        "deny": r"mountain|\bmtn\.|\bdiv\b|\binf\b|trail|hike|overlook|flax|peak|summit",
+        "deny": (
+            r"mountain|\bmtn\.|\bdiv\b|\binf\b|trail|hike|overlook|flax|" r"peak|summit"
+        ),
         "ocr": r"\bMTN\b",
         "ocr_case": True,
     },
@@ -501,7 +503,10 @@ BRANDS = {
         r"screenshot|screen shot|desktop|wallpaper|presentation|slide|"
         r"wikiversity|wikiversité|cours|course|tutorial",
         "ocr": r"ubuntu",
-        "context": r"linux|canonical|software|operating system|computer|desktop|server|tech|logo",
+        "context": (
+            r"linux|canonical|software|operating system|computer|desktop|"
+            r"server|tech|logo"
+        ),
     },
     "Bayede!": {
         "country": "South Africa",
@@ -544,7 +549,10 @@ BRANDS = {
         "deny": r"wikimedia|wikipedia|political|politics|anc|rally|protest|"
         r"traditional|king|royal",
         "ocr": r"imbizo",
-        "context": r"conference|event|gathering|hospitality|restaurant|hotel|tourism|logo|wine",
+        "context": (
+            r"conference|event|gathering|hospitality|restaurant|hotel|"
+            r"tourism|logo|wine"
+        ),
     },
     "Iziko": {
         "country": "South Africa",
@@ -598,7 +606,10 @@ BRANDS = {
     "Indaba": {
         "country": "South Africa",
         "match": r"\bindaba\b",
-        "deny": r"wikimedia|wikipedia|wiki indaba|wikimania|political|politics|anc|rally|protest",
+        "deny": (
+            r"wikimedia|wikipedia|wiki indaba|wikimania|political|politics|"
+            r"anc|rally|protest"
+        ),
         "ocr": r"indaba",
         "context": r"conference|event|wine|hospitality|hotel|tourism|media|logo|expo",
     },
@@ -784,23 +795,73 @@ LANGUAGE_NAMES = {"af": "Afrikaans", "zu": "Zulu", "xh": "Xhosa", "st": "Sesotho
 
 BRAND_LANGUAGE_CODES = {
     "af": (
-        "Veldskoen", "Boerboel Wear", "Klipdrift", "Nederburg", "Meerlust",
-        "Klein Constantia", "Spoornet", "KykNET", "Weg!", "Huisgenoot",
-        "Rapport", "Netwerk24", "Biltong Makers", "Ouma Rusks", "Koo",
-        "Bokomo", "Tafel Lager", "Windhoek Lager", "Springbok", "Lekker",
-        "BraaiBoy", "Boschendal", "Vergelegen", "Kwagga",
+        "Veldskoen",
+        "Boerboel Wear",
+        "Klipdrift",
+        "Nederburg",
+        "Meerlust",
+        "Klein Constantia",
+        "Spoornet",
+        "KykNET",
+        "Weg!",
+        "Huisgenoot",
+        "Rapport",
+        "Netwerk24",
+        "Biltong Makers",
+        "Ouma Rusks",
+        "Koo",
+        "Bokomo",
+        "Tafel Lager",
+        "Windhoek Lager",
+        "Springbok",
+        "Lekker",
+        "BraaiBoy",
+        "Boschendal",
+        "Vergelegen",
+        "Kwagga",
     ),
     "zu": (
-        "Ubuntu", "Bayede!", "iFele", "uShaka Marine World", "Inyathi",
-        "Thula Thula", "Imbizo", "Iziko", "Siyaya", "Mzansi Magic",
-        "KwaZulu", "Isibindi", "Nkosi", "Amasi", "Indaba", "Vuma", "Jabu",
-        "Zululand", "Bheka", "Khuluma",
+        "Ubuntu",
+        "Bayede!",
+        "iFele",
+        "uShaka Marine World",
+        "Inyathi",
+        "Thula Thula",
+        "Imbizo",
+        "Iziko",
+        "Siyaya",
+        "Mzansi Magic",
+        "KwaZulu",
+        "Isibindi",
+        "Nkosi",
+        "Amasi",
+        "Indaba",
+        "Vuma",
+        "Jabu",
+        "Zululand",
+        "Bheka",
+        "Khuluma",
     ),
     "xh": (
-        "MaXhosa Africa", "Lukhanyo Mdingi", "Qhubeka", "Ndalo Media",
-        "Khaya", "Ithemba", "Uxolo", "Buntu", "Xanadu", "Ncinci",
-        "Sisonke", "Masakhane", "Phambili", "Camagu", "Kwelanga",
-        "Gxotha", "Qaphela", "Xola", "Chuma",
+        "MaXhosa Africa",
+        "Lukhanyo Mdingi",
+        "Qhubeka",
+        "Ndalo Media",
+        "Khaya",
+        "Ithemba",
+        "Uxolo",
+        "Buntu",
+        "Xanadu",
+        "Ncinci",
+        "Sisonke",
+        "Masakhane",
+        "Phambili",
+        "Camagu",
+        "Kwelanga",
+        "Gxotha",
+        "Qaphela",
+        "Xola",
+        "Chuma",
     ),
     "st": ("Naledi",),
 }
