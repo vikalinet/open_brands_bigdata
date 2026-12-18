@@ -98,7 +98,7 @@ OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 з
 `first_letter` (27 партиций) и `industry/brand` (17 отраслей / 124 бренда),
 батчи по 500 тыс. строк против small files, явные схемы (`StructType` /
 `pa.schema`). Скрипт загрузки производных слоёв в бакет —
-`tools/cloud/upload_artifacts.py` (исключает `raw/`, ~660 МБ).
+`tools/cloud/upload_artifacts.py` (исключает `raw/`, ~640 МБ / 3 746 файлов).
 
 ## 6. Результаты обучения
 

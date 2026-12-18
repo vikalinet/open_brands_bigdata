@@ -133,7 +133,7 @@ def main() -> None:
         ["Схема", "явный StructType в 01/05/06, settings.yaml"],
         ["Сжатие", "ZSTD: 18,9 ГБ → 41 МБ (1,93 млн кандидатов)"],
         ["Партиционирование", "first_letter (27) → industry/brand (124)"],
-        ["Кеширование", ".cache() в 02/05, Catalyst без UDF"],
+        ["Кеширование", ".cache() в 05/06, Catalyst без UDF"],
         ["DAG", "pipeline_dag.md + run_street_pipeline.py"],
     ], top=2.0, width=11.9)
 
