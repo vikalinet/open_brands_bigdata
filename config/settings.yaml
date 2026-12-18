@@ -1,5 +1,5 @@
 project: brand-monitoring
-author: "Фамилия Имя"
+author: "Калинина Виктория"
 
 # ── Хранилище ───────────────────────────────────────────────────────────────
 s3:
@@ -19,8 +19,6 @@ s3:
     curated_images: curated/images
     curated_meta: curated/metadata.parquet
     curated_splits: curated/splits.parquet
-    synthetic_images: synthetic/shards
-    synthetic_meta: synthetic/meta.parquet
     models: models
     metrics: metrics
 
@@ -99,17 +97,12 @@ models:
     # тензорах выдаёт одинаковый выход для всех входов (std = 0.000).
     # EfficientNet-B0 на том же тесте даёт acc = 1.000, поэтому он и выбран.
     arch: efficientnet_b0
-    # 224 вместо 160: при 160px мелкие логотипы на вывесках неразличимы,
-    # top-1 на верифицированных брендах растёт с 0.638 до 0.698.
+    # 224px — финальное разрешение: на 160px мелкие логотипы на вывесках
+    # неразличимы, поэтому 224px даёт заметно лучший top-1.
     img_size: 224
     batch: 12
-    epochs_pretrain: 8
+    epochs_pretrain: 5
     epochs_finetune: 12
     lr: 5.0e-4
-  det:
-    arch: yolov8s
-    epochs_synthetic: 30
-    epochs_finetune: 15
-    img_size: 640
   clip:
     arch: ViT-B-32
