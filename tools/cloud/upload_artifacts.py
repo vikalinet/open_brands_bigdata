@@ -36,10 +36,16 @@ PLAN: list[tuple[str, str]] = [
     ("data/metrics", "metrics"),
     ("models", "models"),
     ("reports/figures", "reports/figures"),
-    ("config", "config"),
-    ("analysis", "analysis"),
-    ("docs", "docs"),
 ]
+
+# Лишнее в бакете: устаревшие манифесты/кэши и старая 64-классовая модель.
+# Остаётся в локальном архиве (dist/), но в облако не грузится.
+SKIP_FILES = {
+    "data/curated/splits_v2.parquet",       # абсолютные пути VPS
+    "data/staged/cand_test_meta.parquet",   # отладочный обрезок
+    "data/staged/commons_imageinfo.json",   # сырой кэш Commons API (59 МБ)
+}
+SKIP_PREFIXES = ("models/cls/",)            # старая модель; финал — models/final/
 
 
 def _client(endpoint: str, region: str):
@@ -89,6 +95,9 @@ def _iter_files() -> list[tuple[Path, str]]:
             continue
         for path in sorted(base.rglob("*")):
             if not path.is_file():
+                continue
+            rel_posix = path.relative_to(ROOT).as_posix()
+            if rel_posix in SKIP_FILES or rel_posix.startswith(SKIP_PREFIXES):
                 continue
             # мусор, который незачем хранить в облаке
             if any(p in path.parts for p in {"__pycache__", ".ipynb_checkpoints"}):

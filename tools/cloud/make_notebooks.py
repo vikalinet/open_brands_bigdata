@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "notebooks"
 
-BUCKET = "bm-familiya-artifacts"
+BUCKET = "bm-kalinina-artifacts"
 
 
 def md(text: str) -> dict:
@@ -83,7 +83,7 @@ def notebook_storage() -> dict:
            "Структура бакета:\n"
            "\n"
            "```\n"
-           "curated/            — финальный датасет (2122 фото + splits.parquet)\n"
+           "curated/            — финальный датасет: 3415 фото (2122 street + 1293 OFF), splits_v2_rel.parquet\n"
            "staged/             — промежуточные артефакты стадий ETL\n"
            "metrics/            — метрики обучения (JSON)\n"
            "models/             — чекпоинты и classes.json\n"
@@ -99,11 +99,12 @@ def notebook_storage() -> dict:
         code('''import io
 import pandas as pd
 
-obj = s3.get_object(Bucket=BUCKET, Key="curated/splits.parquet")
+obj = s3.get_object(Bucket=BUCKET, Key="curated/splits_v2_rel.parquet")
 df = pd.read_parquet(io.BytesIO(obj["Body"].read()))
 
 print("строк:", len(df), "колонок:", len(df.columns))
 print("колонки:", list(df.columns))
+print("commercial_ok=True:", int(df["commercial_ok"].sum()))
 df.head()'''),
         md("## Распределение по сплитам и лицензиям"),
         code('''print(df.split.value_counts().to_string())
@@ -141,15 +142,22 @@ def notebook_spark() -> dict:
         md("## Spark-сессия\n"
            "\n"
            "Для S3 нужны два пакета Hadoop-AWS: `hadoop-aws` и `aws-java-sdk-bundle`.\n"
-           "Версии подобраны под Spark 3.5."),
+           "Версия подбирается под установленный Spark: 4.x работает с Hadoop 3.4.1,\n"
+           "3.5 — с Hadoop 3.3.4."),
         code('''from pyspark.sql import SparkSession
+import pyspark
+
+if pyspark.__version__.startswith("4."):
+    pkgs = ("org.apache.hadoop:hadoop-aws:3.4.1,"
+            "com.amazonaws:aws-java-sdk-bundle:1.12.367")
+else:
+    pkgs = ("org.apache.hadoop:hadoop-aws:3.3.4,"
+            "com.amazonaws:aws-java-sdk-bundle:1.12.262")
 
 spark = (
     SparkSession.builder
     .appName("brand-monitoring")
-    .config("spark.jars.packages",
-            "org.apache.hadoop:hadoop-aws:3.3.4,"
-            "com.amazonaws:aws-java-sdk-bundle:1.12.262")
+    .config("spark.jars.packages", pkgs)
     .config("spark.hadoop.fs.s3a.endpoint", "https://storage.yandexcloud.net")
     .config("spark.hadoop.fs.s3a.access.key", os.environ["AWS_ACCESS_KEY_ID"])
     .config("spark.hadoop.fs.s3a.secret.key", os.environ["AWS_SECRET_ACCESS_KEY"])
@@ -158,6 +166,7 @@ spark = (
             "org.apache.hadoop.fs.s3a.S3AFileSystem")
     .getOrCreate()
 )
+print("Spark", spark.version, "| jar-ы:", pkgs)
 spark.version'''),
         md("## Чтение партиционированного Parquet из S3\n"
            "\n"
@@ -180,7 +189,8 @@ by_industry = (
       .agg(
           F.count("*").alias("фото"),
           F.countDistinct("brand").alias("брендов"),
-          F.round(F.avg("commercial_ok"), 3).alias("доля_commercial_ok"),
+          F.round(F.avg(F.col("commercial_ok").cast("double")), 3)
+           .alias("доля_commercial_ok"),
       )
       .orderBy(F.desc("фото"))
 )
@@ -221,8 +231,11 @@ def notebook_train() -> dict:
            "`training/train_cls.py`, но на GPU DataSphere — там эпоха считается\n"
            "секундами вместо минут на CPU.\n"
            "\n"
-           "Ожидаемый результат на 64 классах при 224px: **top-1 ≈ 0.60,\n"
-           "top-5 ≈ 0.71**. На верифицированных 30 брендах — top-1 ≈ 0.70."),
+           "Демонстрационный прогон на уличном слое (`splits.parquet`, 64 класса,\n"
+           "224px): воспроизведённый ориентир **top-1 ≈ 0.54** (замер 0.5433).\n"
+           "Финальная конфигурация в отчёте — 119 классов (улица + OFF), 224px:\n"
+           "**top-1 0.5156, top-5 0.6680, macro-F1 0.4041**; на 38 чистых брендах\n"
+           "top-1 0.5973."),
         code(CONNECT),
         md("## Зависимости"),
         code('''!pip install -q timm torch torchvision 2>&1 | tail -2
@@ -234,7 +247,7 @@ if torch.cuda.is_available():
         md("## Данные: splits.parquet из S3\n"
            "\n"
            "Фото не копируем локально: `s3fs` читает WebP прямо из бакета.\n"
-           "При 485 МБ и 2122 файлах это быстрее, чем ждать копирования."),
+           "При 479 МБ и 2118 файлах это быстрее, чем ждать копирования."),
         code('''import io, json
 import pandas as pd
 
@@ -260,7 +273,7 @@ sub.split.value_counts()'''),
            "детерминированными, иначе метрика зависит от случайного кропа."),
         code('''from torchvision import transforms
 
-IMG = 160
+IMG = 224
 train_tf = transforms.Compose([
     transforms.RandomResizedCrop(IMG, scale=(0.7, 1.0)),
     transforms.ColorJitter(0.2, 0.2, 0.2),
@@ -389,32 +402,38 @@ def load(key):
     obj = s3.get_object(Bucket=BUCKET, Key=key)
     return json.loads(obj["Body"].read())
 
-ft = load("metrics/cls_finetune.json")
+ft = load("metrics/cls_finetune_v2_off.json")
 clip = load("metrics/clip_baseline.json")
 pre = load("metrics/cls_pretrain.json")
+clean = load("metrics/cls_v2_clean30.json")
 
-print("pretrain:", {k: pre["test"][k] for k in ("top1", "top5", "macro_f1")})
-print("finetune:", {k: ft["test"][k] for k in ("top1", "top5", "macro_f1")})
-print("CLIP zero-shot:", clip["top1"], clip["top5"])'''),
+print("pretrain (2 класса):", {k: pre["test"][k] for k in ("top1", "top5", "macro_f1")})
+print("finetune (119 классов, n=%d):" % ft["n"],
+      {k: ft[k] for k in ("top1", "top5", "macro_f1")})
+print("CLIP zero-shot (%d классов):" % clip["n_classes"],
+      clip["top1"], clip["top5"])
+print("только 38 чистых брендов:", {k: clean[k] for k in ("top1", "top5", "macro_f1")})'''),
         md("## Сравнительная таблица"),
         code('''import pandas as pd
 
 rows = [
-    {"модель": "случайное угадывание", "классов": ft["n_classes"],
-     "top1": 1 / ft["n_classes"], "top5": 5 / ft["n_classes"]},
+    {"модель": "случайное угадывание (119 классов)", "классов": 119,
+     "top1": 1 / 119, "top5": 5 / 119, "macro_f1": None},
     {"модель": "CLIP zero-shot", "классов": clip["n_classes"],
-     "top1": clip["top1"], "top5": clip["top5"]},
-    {"модель": "EfficientNet-B0 finetune", "классов": ft["n_classes"],
-     "top1": ft["test"]["top1"], "top5": ft["test"]["top5"]},
+     "top1": clip["top1"], "top5": clip["top5"], "macro_f1": None},
+    {"модель": "EfficientNet-B0 (улица + OFF)", "классов": 119,
+     "top1": ft["top1"], "top5": ft["top5"], "macro_f1": ft["macro_f1"]},
+    {"модель": "то же, 38 чистых брендов", "классов": clean["n_classes_eval"],
+     "top1": clean["top1"], "top5": clean["top5"], "macro_f1": clean["macro_f1"]},
 ]
-pd.DataFrame(rows).round(3)'''),
+pd.DataFrame(rows).round(4)'''),
         md("## Confusion matrix"),
         code('''import matplotlib.pyplot as plt
 import seaborn as sns
 
-cm = pd.DataFrame(ft["test"]["confusion_matrix"],
-                  index=ft["test"]["labels"],
-                  columns=ft["test"]["labels"])
+cm = pd.DataFrame(ft["confusion_matrix"],
+                  index=ft["labels"],
+                  columns=ft["labels"])
 top = cm.sum(axis=1).sort_values(ascending=False).head(20).index
 cm = cm.loc[top, top]
 
@@ -427,20 +446,17 @@ plt.yticks(fontsize=8)
 plt.tight_layout()
 plt.show()'''),
         md("## Кривые обучения"),
-        code('''hist = pd.DataFrame(ft["history"])
-hist[["epoch", "loss", "train_top1", "val_top1"]].round(3)'''),
+        code('''hist = pd.DataFrame(load("metrics/histories.json")["finetune_off"])
+hist[["epoch", "loss", "train_top1", "val_top1", "val_macro_f1"]].round(3)'''),
         md("## Вывод\n"
            "\n"
-           "Модель обходит zero-shot CLIP на **+7 п.п. top-1** (0.597 против\n"
-           "0.527). Прирост скромный, но устойчивый: CLIP обучен на парах\n"
-           "«картинка-текст» и не видел ни одного примера этих брендов, а наша\n"
-           "модель дообучена на 1420 фото. В отчёт идёт честная цифра, а не\n"
-           "«модель победила CLIP в разы».\n"
-           "\n"
-           "Отдельно надо указать ограничение меток: 17 из 64 классов —\n"
-           "омонимы (фамилии на надгробиях, станция метро, указатели улиц),\n"
-           "поэтому 0.597 — нижняя оценка. На верифицированных 30 брендах\n"
-           "top-1 = 0.698."),
+           "- Модель обходит zero-shot CLIP на **+4,5 п.п. top-1** (0,5156 против\n"
+           "  0,4707), при этом классов больше: 119 против 85.\n"
+           "- Второй домен (Open Food Facts) дал **+0,8 п.п. top-1 и +9,8 п.п.\n"
+           "  macro-F1** относительно 113 классов только уличного слоя.\n"
+           "- На 38 верифицированных брендах top-1 **0,5973**, top-5 **0,7651**.\n"
+           "- Ограничение меток: ручной аудит 64 уличных классов — 30 clean /\n"
+           "  17 mixed / 17 noise (`config/brand_quality.json`)."),
     ])
 
 

@@ -5,7 +5,7 @@ author: "Фамилия Имя"
 s3:
   endpoint: https://storage.yandexcloud.net
   region: ru-central1
-  bucket: bm-<фамилия>-artifacts          # подставить имя бакета
+  bucket: bm-kalinina-artifacts          # фактический бакет проекта
   zones:
     raw_dump: raw/commons_dump
     raw_candidates: raw/candidates
