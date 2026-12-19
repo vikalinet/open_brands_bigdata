@@ -130,7 +130,8 @@ def main() -> None:
     s = add_slide(
         prs,
         "Задача и данные",
-        "Найти бренд на фото: улица и полка. 151 млн строк сырья",
+        "Бизнес-задача: автоматический бренд-мониторинг улицы и полки; "
+        "151 млн строк сырья",
     )
 
     if not add_image(s, "etl_funnel.png", 6.5, 1.8, 6.2):
@@ -151,21 +152,23 @@ def main() -> None:
     # 3 — architecture
     s = add_slide(
         prs,
-        "Архитектура и стек",
+        "Архитектура и сервисы",
         "Spark local[*] на 4 ядрах · Parquet + ZSTD · OCR-гейт",
     )
     add_bullets(
         s,
         [
             "01 Парсинг SQL → Parquet: 64,2 мин, 39 183 строк/с",
-            "02 Канонизация бренда: pandas + Aho-Corasick, без crossJoin",
+            "02 Канонизация бренда: pandas + Aho-Corasick",
             "03 Скачивание через Commons API, 3 волны",
-            "04 RapidOCR + pHash: антидубли, 2 122 фото / 124 бренда",
+            "04 RapidOCR + pHash: 2 122 фото / 124 бренда",
             "05 Консолидация: партиции industry/brand",
             "06 OFF: Spark, rlike + when(), 2 820 записей",
+            "ML: EfficientNet-B0 (pretrain → finetune 119) + CLIP zero-shot",
+            "Сервисы: Object Storage, DataSphere, GitHub, Commons API, OFF",
         ],
         width=5.6,
-        size=15,
+        size=13,
     )
     add_image(s, "candidates_per_brand.png", 6.6, 2.0, 6.0)
 
@@ -227,20 +230,24 @@ def main() -> None:
     add_image(s, "experiments_comparison.png", 7.9, 1.7, 5.0)
 
     # 7 — conclusions
-    s = add_slide(prs, "Выводы и ограничения")
+    s = add_slide(prs, "Выводы для бизнеса и исследования")
     add_bullets(
         s,
         [
-            "Второй домен: +0,8 п.п. top-1, +9,8 п.п. macro-F1 (редкие классы)",
-            "EfficientNet-B0 @224px, 119 классов: top-1 0,5156 · top-5 0,6680",
-            "30 чистых брендов (38 классов): top-1 0,5973 · top-5 0,7651",
-            "0,5967 (64 класса) не воспроизвёлся (0,5433): другой pretrain-чекпойнт",
-            "Ограничения: 1 узел Spark local[*]; кластер Data Processing "
-            "не запускался (экономия)",
-            "Детекция YOLO и синтетика — вне объёма; метки 30 clean / "
-            "17 mixed / 17 noise",
+            "Бизнес: автобренд-мониторинг улицы и полки вместо ручного аудита",
+            "Лицензии: 850 коммерчески пригодных фото (CC0/PD/CC BY), "
+            "атрибуция сохранена",
+            "Исследование: OFF дал +0,8 п.п. top-1 и +9,8 п.п. macro-F1 "
+            "(редкие классы)",
+            "EfficientNet-B0 @224px, 119 классов: top-1 0,5156 · top-5 0,6680 "
+            "· macro-F1 0,4041",
+            "На 38 чистых брендах: top-1 0,5973 · top-5 0,7651",
+            "Ограничения: шумные метки (30 clean / 17 mixed / 17 noise), "
+            "1 узел Spark local[*]",
+            "YOLO и синтетика — вне объёма; 0,5967 (64 кл.) не воспроизвёлся "
+            "(0,5433)",
         ],
-        size=16,
+        size=14,
     )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
