@@ -28,7 +28,7 @@ from botocore.exceptions import ClientError
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# raw/ не грузим: это 15+ ГБ сырья, для проверки работы оно не нужно,
+# raw/ не грузим: это 15+ ГБ сырья, для работы с производными слоями оно не нужно,
 PLAN: list[tuple[str, str]] = [
     ("data/curated", "curated"),
     ("data/staged", "staged"),
