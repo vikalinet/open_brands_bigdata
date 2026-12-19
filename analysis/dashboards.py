@@ -178,12 +178,16 @@ def fig_image_sizes():
     """Распределение разрешения собранных фото (сжатие/качество).
 
     В манифесте width/height могут быть нулями (стадия 03 не запрашивала
-    `size` в iiprop), поэтому реальные размеры читаются из самих WebP:
+    `size` в iiprop), поэтому реальные размеры читаются из самих WebP/JPEG:
     это и есть фактическое разрешение финального датасета.
     """
-    p = Path("data/curated/splits.parquet")
+    candidates = [
+        Path("data/curated/splits_v2_rel.parquet"),
+        Path("data/curated/splits.parquet"),
+    ]
+    p = next((path for path in candidates if path.exists()), None)
 
-    if not p.exists():
+    if p is None:
         return
 
     df = pd.read_parquet(p)
@@ -194,8 +198,23 @@ def fig_image_sizes():
     dims = []
 
     for row in df.itertuples():
+        raw = Path(str(row.file))
+
+        if raw.is_absolute():
+            img_path = raw
+        else:
+            img_path = Path("data/curated") / raw
+
+            if not img_path.exists():
+                img_path = (
+                    Path("data/curated/images")
+                    / row.industry
+                    / row.brand
+                    / (raw.stem + ".webp")
+                )
+
         try:
-            with Image.open(row.file) as im:
+            with Image.open(img_path) as im:
                 dims.append((im.width, im.height, row.split))
         except Exception:
             continue
@@ -204,9 +223,18 @@ def fig_image_sizes():
         return
 
     dim_df = pd.DataFrame(dims, columns=["width", "height", "split"])
-    plt.figure(figsize=(7, 5))
-    sns.scatterplot(data=dim_df, x="width", y="height", hue="split", alpha=0.6)
-    plt.title("Разрешение фото в curated-датасете (после WebP q85)")
+    plt.figure(figsize=(7.5, 5.2))
+    ax = sns.scatterplot(
+        data=dim_df,
+        x="width",
+        y="height",
+        hue="split",
+        alpha=0.55,
+        s=16,
+    )
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    plt.title(f"Разрешения фото curated-датасета ({len(dim_df)} шт., log-шкала)")
     plt.xlabel("ширина, px")
     plt.ylabel("высота, px")
     plt.tight_layout()
