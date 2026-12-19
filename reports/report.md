@@ -363,48 +363,120 @@ OFF JSONL   ──────────> 06 ───────────
 
 ## 4. Обучение модели
 
-### 4.1. Пайплайн анализа
+### 4.1. Пайплайн анализа и автоматизация
 
-- **Библиотеки:** PyTorch 2.15 (CPU), timm, open_clip_torch, pandas, pyarrow.
-- **Сессии:** Spark-фабрика `get_spark()` централизует конфигурацию
-  (Parquet+ZSTD, AQE, 64 shuffle-партиции); на Linux не форсируется
-  однопоточный режим.
-- **Загрузка:** манифест сплитов (`--manifest`) → `BrandDataset` →
-  `DataLoader`.
-- **Автоматизация:** две стадии (pretrain/finetune), логирование каждой
-  эпохи в файл, `tools/brands/build_histories.py` собирает кривые,
-  `tools/cloud/reeval.py` пересчитывает метрики без обучения.
+**Библиотеки:** PyTorch 2.15 (CPU), torchvision, timm (EfficientNet-B0),
+open_clip_torch (CLIP ViT-B-32), pandas + pyarrow (манифесты и метрики),
+matplotlib + seaborn (графики); ETL-часть — PySpark 4.0.1, boto3 (S3),
+RapidOCR + ImageHash. Обучение — в venv на VPS (4 vCPU, 5,8 ГБ RAM, CPU).
 
-### 4.2. Архитектура
+**Подключение и создание сессий:**
 
-**EfficientNet-B0 @224px**, двухстадийный transfer learning:
+- **Spark:** фабрика `get_spark()` (`etl/spark_session.py`) создаёт `SparkSession`
+  по `config/settings.yaml`: `master=local[*]`, Parquet+ZSTD, AQE,
+  `shuffle_partitions=64`; для S3 (`BM_STORAGE=s3`, `BM_SPARK_LOCAL_S3=1`) —
+  пакеты `hadoop-aws` и `fs.s3a.*`; на Linux сохраняется `local[*]`, на Windows
+  драйвер принудительно переводится на loopback/`local`.
+- **Object Storage (ноутбук 04 в DataSphere):** `boto3.client("s3",
+  endpoint_url="https://storage.yandexcloud.net", region_name="ru-central1",
+  config=Config(signature_version="s3v4"))`; ключи — из секретов проекта
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`), бакет — `BM_BUCKET`
+  (`bm-kalinina-artifacts`); ноутбук читает `metrics/*.json` и
+  `curated/splits_v2_rel.parquet` из S3.
+- **PyTorch:** `device = "cuda" if torch.cuda.is_available() else "cpu"` (прогон —
+  CPU); AMP (`torch.amp.autocast` + `GradScaler`) включается только на CUDA;
+  модель создаётся `timm.create_model("efficientnet_b0", pretrained=True,
+  num_classes=...)`, чекпойнт грузится `torch.load(..., map_location=device)`.
 
-1. **pretrain** — крупная задача «что это за объект»: классы product
-   (2 820 packshots OFF) и logo (110 ассетов Wikidata). 2 491 train,
-   val 439. Задача тривиальная (2 класса) — служит инициализацией.
-2. **finetune** — классификация бренда: 3 415 фото, 119 классов,
-   class weights для long-tail (медиана 17 фото на класс).
+**Пайплайн анализа (шаги и автоматизированные элементы):**
 
-**CLIP ViT-B-32 zero-shot** — baseline без обучения: промпт
-`a photo featuring the {brand} logo or brand sign`, косинусное сходство
-с текстовыми эмбеддингами брендов.
+1. **Манифест → Dataset → DataLoader.** `train_cls.py --stage pretrain|finetune`
+   (флаги `--manifest`, `--epochs`, `--min-class-size`); финальный манифест —
+   `data/curated/splits_v2_rel.parquet` (3 415 фото); `BrandDataset` +
+   `DataLoader(batch_size=12, num_workers=0)` с `WeightedRandomSampler`
+   (вес объекта 1/частота класса) для long-tail.
+2. **Аугментации.** train: `RandomResizedCrop(224, scale=(0.7, 1.0))`,
+   `ColorJitter(0.2, 0.2, 0.2)`, `RandomRotation(10°)`,
+   `RandomHorizontalFlip`; val/test: `Resize(255)` + `CenterCrop(224)`;
+   нормализация ImageNet (`mean=[0.485, 0.456, 0.406]`,
+   `std=[0.229, 0.224, 0.225]`).
+3. **Две стадии.** `--stage pretrain` (2 класса `product`/`logo`, 5 эпох) →
+   `--stage finetune` (119 брендов, 12 эпох): из
+   `models/cls/checkpoint_pretrain.pt` загружаются все веса, кроме головы
+   (`head.`, `classifier.`, `strict=False`); голова создаётся под 119 классов.
+4. **Оптимизация.** `AdamW(lr=5e-4)`, `CosineAnnealingLR(T_max=epochs)`,
+   `CrossEntropyLoss(label_smoothing=0.05)`.
+5. **Логирование и оценка.** После каждой эпохи — `evaluate()` на val
+   (top-1, top-5, macro-F1, confusion matrix) и строка истории в лог
+   (`data/train_*.log`); в конце — `checkpoint_{stage}.pt`, `classes.json` и
+   `data/metrics/cls_{stage}.json` (`train_seconds`, `history`, `val`, `test`).
+6. **Автоматизированные пост-шаги.** `tools/brands/build_histories.py` →
+   `histories.json` (кривые обучения); `tools/cloud/reeval.py` — пересчёт
+   метрик и `predictions.csv` без обучения; `training/clip_baseline.py` —
+   zero-shot CLIP; `analysis/dashboards.py` — 13 графиков;
+   `tools/cloud/make_examples_cls.py` — примеры верных/ошибочных
+   предсказаний; ноутбук 04 пересчитывает таблицу сравнения, confusion matrix
+   и кривые из S3.
+
+### 4.2. Архитектура модели
+
+**EfficientNet-B0 (timm) @224×224** — CNN из блоков MBConv (depthwise separable
+convolution + squeeze-and-excitation), инициализирована весами ImageNet; голова
+заменяется под число классов. Чекпойнт финальной модели —
+`models/final/checkpoint_efficientnet_b0_119cls.pt` (16,9 МБ), классы —
+`models/final/classes_119.json`.
+
+Двухстадийный transfer learning:
+
+1. **pretrain — «что это за объект» (2 класса).** `product` — 2 820 packshots
+   Open Food Facts, `logo` — 110 ассетов Wikidata P154; всего 2 930 примеров,
+   2 491 train / 439 val (= test, 15%, `random_state=42`). 5 эпох; задача
+   тривиальная и служит инициализацией: test top-1 **0,9954**, top-5 **1,0**,
+   macro-F1 **0,9725**.
+2. **finetune — бренд (119 классов).** `splits_v2_rel.parquet`: 3 415 фото,
+   2 394 train / 505 val / 516 test (сплиты по pHash-кластерам); веса из
+   pretrain без головы; 119 классов; `WeightedRandomSampler` для long-tail
+   (медиана 17 фото на класс). 12 эпох.
+
+**CLIP ViT-B-32 zero-shot** — baseline без обучения: `open_clip` с весами
+`openai`, промпт `a photo featuring the {brand} logo or brand sign`, косинусное
+сходство нормированных эмбеддингов изображения и текста; `min_class_size=3`
+(85 классов, 512 тестовых фото).
 
 > Примечание: в шаблоне отчёта указан ConvNeXt-Tiny. Фактически обучение
-> шло на EfficientNet-B0: конфигурация `arch: efficientnet_b0` в
-> `config/settings.yaml`. Детекция (YOLOv8s) и синтетические композиты в
-> объём работы не вошли.
+> шло на EfficientNet-B0: `arch: efficientnet_b0` в `config/settings.yaml`
+> (ConvNeXt-Tiny в используемой версии timm давал одинаковый выход на шумовом
+> тесте). Детекция (YOLOv8s) и синтетические композиты в объём работы не вошли.
 
-### 4.3. Результаты
+### 4.3. Результаты обучения
 
 | Эксперимент | классов | test | top-1 | top-5 | macro-F1 |
 |---|---|---|---|---|---|
+| Случайное угадывание (119 классов) | 119 | — | 0,0084 | 0,0420 | — |
 | CLIP zero-shot | 85 | 512 | 0,4707 | 0,6406 | — |
 | Только уличные, порог ≥3 | 64 | 300 | 0,5433 | 0,7233 | 0,3436 |
 | Только уличные, все | 113 | 317 | 0,5080 | 0,6656 | 0,3059 |
 | **Уличные + OFF** | **119** | **516** | **0,5156** | **0,6680** | **0,4041** |
-| Уличные + OFF, 30 чистых | 38 | 149 | **0,5973** | 0,7651 | — |
+| Уличные + OFF, 30 чистых | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
 
-Время обучения (4 vCPU, CPU): pretrain 905 с, finetune 2 384 с.
+В столбце `test` — размер тестового сплита; `evaluate()` отфильтровывает строки
+брендов, отсутствующих в train-`label_map`, поэтому для финальной модели
+оценено **512 из 516** строк (`cls_finetune_v2_off.json`: `n=512`,
+`n_classes_eval=88` — столько классов встречаются в тесте из 119; для 113
+классов — 311 из 317).
+
+**Время обучения (VPS, CPU 4 vCPU, batch 12, 224px):** pretrain — **905,5 с**
+(15,1 мин, 5 эпох), finetune — **2 384,0 с** (39,7 мин, 12 эпох); суммарно
+~54,8 мин. AMP в коде включается только при наличии CUDA; обучение выполнено на
+CPU.
+
+**Работоспособность алгоритма.** На 119 классах top-1 0,5156 против 0,0084 у
+случайного угадывания (≈61×), top-5 0,6680 против 0,0420 (≈16×), macro-F1
+0,4041. Модель превосходит CLIP zero-shot (0,4707 top-1 / 0,6406 top-5), хотя
+классов у неё больше (119 против 85). На 38 чистых брендах (149 тестовых фото)
+top-1 **0,5973**, top-5 **0,7651**, macro-F1 0,3128. Чекпойнт занимает 16,9 МБ
+и работает на CPU; примеры верных/ошибочных предсказаний — Рис. 8–9
+(финальная 119-классовая модель), confusion matrix — Рис. 7.
 
 **Главный вывод — вклад второй доменной выборки.** При почти одинаковом
 числе классов (113 против 119) добавление 1 293 packshots дало
@@ -430,9 +502,9 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 
 ![Рис. 7. Confusion matrix, 20 самых населённых брендов test](figures/confusion_matrix.png)
 
-![Рис. 8. Примеры верных предсказаний модели](figures/predictions_correct.png)
+![Рис. 8. Примеры верных предсказаний финальной модели (119 классов)](figures/predictions_correct.png)
 
-![Рис. 9. Примеры ошибок модели](figures/predictions_wrong.png)
+![Рис. 9. Примеры ошибок финальной модели (119 классов)](figures/predictions_wrong.png)
 
 ---
 

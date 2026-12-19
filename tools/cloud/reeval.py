@@ -1,16 +1,14 @@
-"""Полная переоценка чекпоинта: метрики + матрица + предсказания.
+"""Переоценка чекпоинта без обучения: метрики, матрица и предсказания.
 
-Зачем отдельный скрипт: в `train_cls.py` confusion matrix строилась только
-по классам из y_true, поэтому предсказания в отсутствующие классы терялись
-(сумма матрицы 297 при n = 300). Переобучать из-за этого бессмысленно —
-достаточно один раз прогнать модель и пересчитать.
+По умолчанию оценивает финальный чекпойнт 119 классов @224px на
+data/curated/splits_v2_rel.parquet.
 
 Результат:
-  data/metrics/cls_finetune.json — метрики с полной матрицей
-  data/metrics/predictions.csv   — file, y_true, y_pred, prob, correct
+  data/metrics/cls_finetune_v2_off.json — метрики (обновляются)
+  data/metrics/predictions.csv          — file, y_true, y_pred, prob, correct
 
 Запуск:
-    .venv/bin/python tools/cloud/reeval.py --img-size 224
+    python tools/cloud/reeval.py
 """
 
 from __future__ import annotations
@@ -41,7 +39,18 @@ class EvalDataset(Dataset):
 
     def __getitem__(self, i: int):
         row = self.frame.iloc[i]
-        path = IMAGES / row.industry / row.brand / (Path(row.file).stem + ".webp")
+        raw = Path(str(row.file))
+
+        if raw.is_absolute() and raw.exists():
+            path = raw
+        else:
+            rel = ROOT / "data" / "curated" / raw
+            path = (
+                rel
+                if rel.exists()
+                else IMAGES / row.industry / row.brand / (raw.stem + ".webp")
+            )
+
         img = Image.open(path).convert("RGB")
 
         return self.tf(img), self.idx[row.brand], i
@@ -49,20 +58,24 @@ class EvalDataset(Dataset):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--checkpoint", default="models/cls/checkpoint_finetune.pt")
-    ap.add_argument("--classes", default="models/cls/classes.json")
-    ap.add_argument("--metrics", default="data/metrics/cls_finetune.json")
+    ap.add_argument(
+        "--checkpoint",
+        default="models/final/checkpoint_efficientnet_b0_119cls.pt",
+    )
+    ap.add_argument("--classes", default="models/final/classes_119.json")
+    ap.add_argument("--metrics", default="data/metrics/cls_finetune_v2_off.json")
+    ap.add_argument("--manifest", default="data/curated/splits_v2_rel.parquet")
     ap.add_argument("--arch", default="efficientnet_b0")
     ap.add_argument("--img-size", type=int, default=224)
     ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--min-class-size", type=int, default=3)
+    ap.add_argument("--min-class-size", type=int, default=1)
     ap.add_argument("--split", default="test")
     args = ap.parse_args()
 
-    classes = json.loads(Path(args.classes).read_text(encoding="utf-8"))
-    df = pd.read_parquet(ROOT / "data" / "curated" / "splits.parquet")
+    classes = json.loads((ROOT / args.classes).read_text(encoding="utf-8"))
+    df = pd.read_parquet(ROOT / args.manifest)
     train_counts = df[df.split == "train"].brand.value_counts()
-    keep = set(train_counts[train_counts >= args.min_class_size].index)
+    keep = set(train_counts[train_counts >= args.min_class_size].index) & set(classes)
     frame = df[(df.split == args.split) & (df.brand.isin(keep))].reset_index(drop=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -114,10 +127,10 @@ def main() -> None:
 
     assert sum(sum(r) for r in cm) == n, "матрица потеряла объекты"
 
-    # macro-F1 по классам, которые реально есть в подвыборке
+    # macro-F1 по объединению классов true и pred — как в train_cls.evaluate()
     f1s = []
 
-    for c in sorted(set(y_true)):
+    for c in present:
         tp = sum(1 for t, p in zip(y_true, y_pred) if t == c and p == c)
         fp = sum(1 for t, p in zip(y_true, y_pred) if t != c and p == c)
         fn = sum(1 for t, p in zip(y_true, y_pred) if t == c and p != c)
@@ -133,21 +146,27 @@ def main() -> None:
         if metrics_path.exists()
         else {}
     )
-    data.update(
-        {
-            "img_size": args.img_size,
-            "batch": args.batch,
-            "test": {
-                "n": n,
-                "n_classes_eval": len(present),
-                "top1": round(top1, 4),
-                "top5": round(top5_acc, 4),
-                "macro_f1": round(macro_f1, 4),
-                "labels": [classes[c] for c in present],
-                "confusion_matrix": cm,
-            },
-        }
-    )
+    block = {
+        "n": n,
+        "n_classes_eval": len(present),
+        "top1": round(top1, 4),
+        "top5": round(top5_acc, 4),
+        "macro_f1": round(macro_f1, 4),
+        "labels": [classes[c] for c in present],
+        "confusion_matrix": cm,
+    }
+    has_nested = "test" in data and isinstance(data.get("test"), dict)
+    has_flat = bool(data) and not has_nested
+
+    if has_nested:
+        data["test"] = block
+    elif has_flat:
+        data.update(block)
+    else:
+        data["test"] = block
+
+    data["img_size"] = args.img_size
+    data["batch"] = args.batch
     metrics_path.write_text(
         json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
     )

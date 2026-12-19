@@ -1,6 +1,8 @@
 """Наглядные примеры датасета и предсказаний модели.
 
-Создаёт contact_sheet_brands.png и predictions_examples.png в reports/figures/.
+Создаёт contact_sheet_brands.png, predictions_correct.png и
+predictions_wrong.png в reports/figures/. По умолчанию — финальная модель
+119 классов (224px, data/curated/splits_v2_rel.parquet).
 
 Запуск:
     python tools/cloud/make_examples_cls.py
@@ -46,7 +48,18 @@ def load_font(size: int = FONT_SIZE):
 
 
 def photo_path(row) -> Path:
-    return IMAGES / row.industry / row.brand / (Path(row.file).stem + ".webp")
+    """Путь к фото: относительный из splits_v2_rel или старый манифест."""
+    raw = Path(str(row.file))
+
+    if raw.is_absolute() and raw.exists():
+        return raw
+
+    rel = ROOT / "data" / "curated" / raw
+
+    if rel.exists():
+        return rel
+
+    return IMAGES / row.industry / row.brand / (raw.stem + ".webp")
 
 
 class EvalDataset(Dataset):
@@ -168,13 +181,17 @@ def predictions_grid(rows: list[dict], out: Path, title: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--checkpoint", default="models/cls/checkpoint_finetune.pt")
-    ap.add_argument("--classes", default="models/cls/classes.json")
+    ap.add_argument(
+        "--checkpoint",
+        default="models/final/checkpoint_efficientnet_b0_119cls.pt",
+    )
+    ap.add_argument("--classes", default="models/final/classes_119.json")
     ap.add_argument("--arch", default="efficientnet_b0")
-    ap.add_argument("--img-size", type=int, default=160)
+    ap.add_argument("--manifest", default="data/curated/splits_v2_rel.parquet")
+    ap.add_argument("--img-size", type=int, default=224)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--per-brand", type=int, default=5)
-    ap.add_argument("--min-class-size", type=int, default=3)
+    ap.add_argument("--min-class-size", type=int, default=1)
     ap.add_argument(
         "--all-brands",
         action="store_true",
@@ -185,12 +202,12 @@ def main() -> None:
     args = ap.parse_args()
 
     FIG.mkdir(parents=True, exist_ok=True)
-    classes = json.loads(Path(args.classes).read_text(encoding="utf-8"))
-    df = pd.read_parquet(ROOT / "data" / "curated" / "splits.parquet")
+    classes = json.loads((ROOT / args.classes).read_text(encoding="utf-8"))
+    df = pd.read_parquet(ROOT / args.manifest)
 
     # тот же отбор классов, что в обучении, иначе индексы не совпадут
     train_counts = df[df.split == "train"].brand.value_counts()
-    keep = set(train_counts[train_counts >= args.min_class_size].index)
+    keep = set(train_counts[train_counts >= args.min_class_size].index) & set(classes)
     df = df[df.brand.isin(keep)].reset_index(drop=True)
 
     # 1. Контактный лист по всем собранным фото

@@ -137,6 +137,24 @@ Storage**, бакет **`bm-kalinina-artifacts`**: 3 746 файлов / 639,78 �
 используемой версии timm не обучался, проверено на синтетике; val/test
 переведены на детерминированные Resize+CenterCrop).
 
+**Пайплайн и автоматизация:** PyTorch + timm, `training/train_cls.py
+--stage pretrain` (2 класса `product`/`logo`, 5 эпох) → `--stage finetune`
+(119 классов, 12 эпох) с загрузкой весов pretrain без головы; манифест
+`splits_v2_rel.parquet`; train-аугментации (RandomResizedCrop 224,
+ColorJitter, Rotation 10°, HorizontalFlip), val/test — Resize 255 +
+CenterCrop 224; `AdamW lr=5e-4`, `CosineAnnealingLR`,
+`CrossEntropyLoss(label_smoothing=0.05)`, `WeightedRandomSampler`;
+`batch=12`, CPU VPS 4 vCPU. Каждая эпоха логируется (val top-1/top-5/
+macro-F1), сохраняются `checkpoint_{stage}.pt`, `classes.json`,
+`data/metrics/cls_{stage}.json`; пост-шаги — `build_histories.py`,
+`tools/cloud/reeval.py`, `clip_baseline.py`, `analysis/dashboards.py`.
+Ноутбук 04 читает метрики из S3 через boto3 (ключи — секреты проекта
+DataSphere) и строит сравнение/confusion/кривые.
+
+**Работоспособность:** top-1 0,5156 против 0,0084 у случайного угадывания
+(≈61×), top-5 0,6680 против 0,0420 (≈16×), macro-F1 0,4041; модель обходит
+CLIP zero-shot (0,4707/0,6406), чекпойнт 16,9 МБ работает на CPU.
+
 | Эксперимент (test) | Классов | N | top-1 | top-5 | macro-F1 |
 |---|---|---|---|---|---|
 | CLIP ViT-B-32 zero-shot | 85 | 512 | 0,4707 | 0,6406 | — |
@@ -144,6 +162,11 @@ Storage**, бакет **`bm-kalinina-artifacts`**: 3 746 файлов / 639,78 �
 | Только улицы, все | 113 | 317 | 0,5080 | 0,6656 | 0,3059 |
 | **Улицы + Open Food Facts** | **119** | **516** | **0,5156** | **0,6680** | **0,4041** |
 | То же, 38 чистых брендов | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
+
+*В столбце N — размер тестового сплита; `evaluate()` отфильтровывает строки
+брендов, отсутствующих в train-`label_map`: для финальной модели оценено
+512 из 516 строк (`cls_finetune_v2_off.json`: `n=512`, `n_classes_eval=88`),
+для 113 классов — 311 из 317.*
 
 Главные выводы:
 

@@ -4,11 +4,13 @@
                    без целевых брендов.
 Стадия finetune  : curated африканские бренды, class weights для long-tail.
 
-Запуск (GPU-конфигурация DataSphere):
+Запуск:
     python training/train_cls.py --stage pretrain
     python training/train_cls.py --stage finetune
+        --manifest data/curated/splits_v2_rel.parquet
 
-Выход: models/cls/checkpoint.pt + classes.json + metrics/cls/<stage>.json
+Выход: models/cls/checkpoint_<stage>.pt, models/cls/classes.json,
+       data/metrics/cls_<stage>.json
 
 Метрики считаются на val и test: top-1, top-5, macro-F1 и confusion matrix.
 """
