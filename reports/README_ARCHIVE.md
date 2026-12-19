@@ -49,7 +49,7 @@ report.md / report.docx / presentation.pptx
 ```bash
 pip install -r requirements.txt
 
-# 1. ETL из исходных дампов (18,9 ГБ + 12,93 ГБ, скачиваются отдельно)
+# 1. ETL из исходных дампов (17,6 ГиБ + 12,93 ГБ, скачиваются отдельно)
 python etl/01_parse_commons_dump.py                    # 151 млн строк -> 1,93 млн кандидатов, ~64 мин
 python etl/02_filter_candidates.py
 python etl/03_download_candidates.py

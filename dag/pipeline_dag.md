@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart TD
-    A0[(SQL-дамп Commons\n18,9 ГБ, 151 024 555 строк)] --> S01
+    A0[(SQL-дамп Commons\n17,6 ГиБ, 151 024 555 строк)] --> S01
     A1[(Open Food Facts JSONL\n12,93 ГБ, 4,95 млн записей)] --> S06
     A2[(Логотипы Wikidata P154\n110 файлов, strict)] --> PRE
 

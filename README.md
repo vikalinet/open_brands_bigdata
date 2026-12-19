@@ -18,7 +18,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 
 | Показатель | Значение |
 |---|---|
-| Сырьё Commons | SQL-дамп `image`, **18,9 ГБ gzip, 151 024 555 строк** |
+| Сырьё Commons | SQL-дамп `image`, **17,6 ГиБ gzip (18 921 390 341 байт), 151 024 555 строк** |
 | Сырьё Open Food Facts | JSONL-дамп, **12,93 ГБ, 4,95 млн записей** |
 | Кандидаты после парсинга/канонизации | 1 932 501 → **304 288** (223 бренда) |
 | Скачано через Commons API (3 волны) | 24 569 JPEG (4,6 ГБ) |
@@ -46,7 +46,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 
 | Слой | Источник | Объём | Роль |
 |---|---|---|---|
-| Метаданные Commons | SQL-дамп `image` (Wikimedia) | 18,9 ГБ, 151 024 555 строк | big data для Spark-фильтрации |
+| Метаданные Commons | SQL-дамп `image` (Wikimedia) | 17,6 ГиБ, 151 024 555 строк | big data для Spark-фильтрации |
 | Уличные фото | Commons API (3 волны, адаптивный добор) | 2 122 фото, 124 бренда | fine-tuning + тест |
 | Продукты OFF | JSONL `products.jsonl.gz` | 12,93 ГБ, 4,95 млн записей | второй домен, pretrain + fine-tuning |
 | Каталог брендов | `config/brands_catalog.csv` | 459 брендов, 465 правил | канонизация, `deny_regex` от омонимов |
@@ -80,7 +80,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 Полная схема — в `reports/report.md` (§1.4) и `dag/pipeline_dag.md`.
 
 ```
-Commons SQL-дамп 18,9 ГБ ──01 Python-поток──> Parquet+ZSTD 41 МБ (1,93 млн кандидатов)
+Commons SQL-дамп 17,6 ГиБ ──01 Python-поток──> Parquet+ZSTD 41 МБ (1,93 млн кандидатов)
         ──02 Spark: канонизация бренда──> 304 288 кандидатов, 223 бренда
         ──03 Commons API: скачивание (3 волны)──> 24 569 JPEG
         ──04 RapidOCR + pHash-сплиты──> 2 122 фото, 124 бренда
@@ -157,7 +157,7 @@ pip install -r requirements.txt
 
 ```bash
 # 0. Скачать дампы (не входят в git):
-#    commonswiki-latest-image.sql.gz -> data/raw/commons_dump/   (~18,9 ГБ)
+#    commonswiki-latest-image.sql.gz -> data/raw/commons_dump/   (~17,6 ГиБ)
 #    openfoodfacts-products.jsonl.gz -> data/raw/openfoodfacts/  (~12,93 ГБ)
 #    (проверить поля OFF: python etl/00_probe_off_dump.py)
 
