@@ -349,8 +349,9 @@ def notebook_train() -> dict:
                 "(`splits.parquet`, 64 класса,\n"
                 "224px): ориентир **top-1 ≈ 0.54**.\n"
                 "Финальная модель — 119 классов (улица + OFF), 224px:\n"
-                "**top-1 0.5156, top-5 0.6680, macro-F1 0.4041**; на 38 чистых "
-                "брендах\n"
+                "**top-1 0.5156, top-5 0.6680, macro-F1 0.4041**; на 38 "
+                "верифицированных брендах (30 чистых уличных классов + 8 "
+                "продуктовых)\n"
                 "top-1 0.5973."
             ),
             code(CONNECT),
@@ -550,7 +551,7 @@ print("finetune (119 классов, n=%d):" % ft["n"],
 print("CLIP zero-shot (%d классов):" % clip["n_classes"],
       clip["top1"], clip["top5"])
 print(
-    "только 38 чистых брендов:",
+    "38 верифицированных брендов (30 чистых уличных + 8 продуктовых):",
     {k: clean[k] for k in ("top1", "top5", "macro_f1")},
 )"""),
             md("## Сравнительная таблица"),
@@ -563,7 +564,7 @@ rows = [
      "top1": clip["top1"], "top5": clip["top5"], "macro_f1": None},
     {"model": "EfficientNet-B0 (улица + OFF)", "classes": 119,
      "top1": ft["top1"], "top5": ft["top5"], "macro_f1": ft["macro_f1"]},
-    {"model": "то же, 38 чистых брендов", "classes": clean["n_classes_eval"],
+    {"model": "то же, 38 верифицированных брендов", "classes": clean["n_classes_eval"],
      "top1": clean["top1"], "top5": clean["top5"], "macro_f1": clean["macro_f1"]},
 ]
 pd.DataFrame(rows).round(4)"""),

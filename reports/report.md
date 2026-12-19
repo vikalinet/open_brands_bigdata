@@ -143,7 +143,7 @@ https://github.com/vikalinet/open_brands_bigdata (ветка `main`); струк
 | `synthesis/` | `fetch_logo_assets.py` — логотипы Wikidata P154 |
 | `analysis/` | `dashboards.py` — 13 графиков и дашбордов |
 | `tools/brands/`, `tools/cloud/` | сборка каталога, сплитов, историй и отчёта (`md_to_docx.py`, `make_presentation.py`); выгрузка в S3 (`upload_artifacts.py`), `reeval.py`, `make_examples_cls.py`, генератор ноутбуков |
-| `notebooks/` | 4 ноутбука DataSphere: 01 — хранение в S3, 02 — Spark-обработка, 03 — GPU-демо (опционально), 04 — оценка и сравнение |
+| `notebooks/` | 4 ноутбука DataSphere: 01 — хранение в S3, 02 — Spark-обработка, 03 — GPU-демо (опционально), 04 — оценка и сравнение; исполненные копии с выводами 01/02/04 — `notebooks/executed/` |
 | `config/`, `dag/`, `docs/` | `settings.yaml`, каталог брендов, `brand_quality.json`; DAG стадий; обзор открытых источников и лицензий |
 | `reports/` | `report.md/.docx`, `presentation.pptx`, `README_ARCHIVE.md`, `figures/` (20 PNG), `screenshots/` (скриншоты облака) |
 | `data/`, `models/final/`, `dist/` | локальные зоны `raw → staged → curated` + `metrics/`; финальные чекпойнты; архивы датасета и артефактов |
@@ -439,8 +439,13 @@ RapidOCR + ImageHash. Обучение — в venv на VPS (4 vCPU, 5,8 ГБ RA
    `CrossEntropyLoss(label_smoothing=0.05)`.
 5. **Логирование и оценка.** После каждой эпохи — `evaluate()` на val
    (top-1, top-5, macro-F1, confusion matrix) и строка истории в лог
-   (`data/train_*.log`); в конце — `checkpoint_{stage}.pt`, `classes.json` и
-   `data/metrics/cls_{stage}.json` (`train_seconds`, `history`, `val`, `test`).
+   (`data/train_*.log`); `train_cls.py` сохраняет `checkpoint_{stage}.pt`,
+   `classes.json` и `data/metrics/cls_{stage}.json` (`train_seconds`,
+   `history`, `val`, `test`). Для финальной конфигурации
+   `cls_finetune_v2_off.json` — результат переоценки (`n=512`,
+   `n_classes_eval=88`, top-1/top-5/macro-F1 и confusion matrix), а история
+   эпох и время обучения лежат в `histories.json` (ключ `finetune_off`),
+   `summary_results.json` и логе `data/train_ft_v2.log`.
 6. **Автоматизированные пост-шаги.** `tools/brands/build_histories.py` →
    `histories.json` (кривые обучения); `tools/cloud/reeval.py` — пересчёт
    метрик и `predictions.csv` без обучения; `training/clip_baseline.py` —
@@ -488,13 +493,14 @@ convolution + squeeze-and-excitation), инициализирована веса
 | Только уличные, порог ≥3 | 64 | 300 | 0,5433 | 0,7233 | 0,3436 |
 | Только уличные, все | 113 | 317 | 0,5080 | 0,6656 | 0,3059 |
 | **Уличные + OFF** | **119** | **516** | **0,5156** | **0,6680** | **0,4041** |
-| Уличные + OFF, 30 чистых | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
+| Уличные + OFF, 38 верифицированных брендов* | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
 
 В столбце `test` — размер тестового сплита; `evaluate()` отфильтровывает строки
 брендов, отсутствующих в train-`label_map`, поэтому для финальной модели
 оценено **512 из 516** строк (`cls_finetune_v2_off.json`: `n=512`,
 `n_classes_eval=88` — столько классов встречаются в тесте из 119; для 113
-классов — 311 из 317).
+классов — 311 из 317). *38 верифицированных брендов = 30 чистых уличных
+классов + 8 продуктовых (OFF).
 
 **Время обучения (VPS, CPU 4 vCPU, batch 12, 224px):** pretrain — **905,5 с**
 (15,1 мин, 5 эпох), finetune — **2 384,0 с** (39,7 мин, 12 эпох); суммарно
@@ -504,8 +510,9 @@ CPU.
 **Работоспособность алгоритма.** На 119 классах top-1 0,5156 против 0,0084 у
 случайного угадывания (≈61×), top-5 0,6680 против 0,0420 (≈16×), macro-F1
 0,4041. Модель превосходит CLIP zero-shot (0,4707 top-1 / 0,6406 top-5), хотя
-классов у неё больше (119 против 85). На 38 чистых брендах (149 тестовых фото)
-top-1 **0,5973**, top-5 **0,7651**, macro-F1 0,3128. Чекпойнт занимает 16,9 МБ
+классов у неё больше (119 против 85). На 38 верифицированных брендах
+(30 чистых уличных классов + 8 продуктовых; 149 тестовых фото) top-1
+**0,5973**, top-5 **0,7651**, macro-F1 0,3128. Чекпойнт занимает 16,9 МБ
 и работает на CPU; примеры верных/ошибочных предсказаний — Рис. 9–10
 (финальная 119-классовая модель), confusion matrix — Рис. 8.
 
@@ -567,9 +574,9 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 | GitHub | https://github.com/vikalinet/open_brands_bigdata |
 | Бакет Object Storage | https://console.yandex.cloud/folders/b1gb8escnm3kdgvh0815/storage/buckets/bm-kalinina-artifacts?versionsDisplay=false |
 | DataSphere (проект `brand-monitoring`, просмотр) | https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab |
-| Яндекс Диск — папка «Калинина_Виктория_Автоматизация_ML» | https://disk.yandex.ru/d/PNFBovFv_u_g5Q |
+| Яндекс Диск — папка «Проект_ИМО» | https://disk.yandex.ru/d/PNFBovFv_u_g5Q |
 
-Папка «Калинина_Виктория_Автоматизация_ML» на Яндекс Диске: отчёт
+Папка «Проект_ИМО» на Яндекс Диске: отчёт
 `Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx` (и PDF при экспорте), `presentation.pptx`,
 `README.md`, `README_ARCHIVE.md`, архивы `brand_monitoring_dataset_v2.tar.gz`
 и `brand_monitoring_artifacts.tar.gz`.
@@ -660,8 +667,10 @@ python tools/cloud/make_examples_cls.py
 - **Проект DataSphere `brand-monitoring`** (ID `bt1duubncebofrd82mab`): после сеанса
   неактивен; данные и артефакты остаются в бакете (3 750 файлов / 640,24 МБ,
   0 ₽/мес); хранилище проекта — 2,21 ГБ из 10 ГБ.
-- **Статический ключ** сервисного аккаунта отзывается после сдачи; VPS Beget —
-  внешний сервер вне Yandex Cloud (останавливается/удаляется после сдачи).
+- **Статический ключ** сервисного аккаунта `vikalinet-sa-storage` хранится
+  только в локальном `.env` (файл в `.gitignore`, не входит в git, архивы и
+  папку на Диске/LMS) и отзывается сразу после сдачи; VPS Beget — внешний
+  сервер вне Yandex Cloud (останавливается/удаляется после сдачи).
 
 ![Рис. 13. Проект DataSphere brand-monitoring после остановки: JupyterLab «Неактивный», активных конфигураций и узлов нет; Yandex Data Processing — 0](screenshots/datasphere_stopped.png)
 

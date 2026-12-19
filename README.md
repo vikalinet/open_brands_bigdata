@@ -30,7 +30,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 | Качество меток (64 уличных класса) | 30 clean / 17 mixed / 17 noise (`config/brand_quality.json`) |
 | **EfficientNet-B0, 119 классов** | **top-1 0,5156 · top-5 0,6680 · macro-F1 0,4041** |
 | CLIP ViT-B-32 zero-shot (85 классов) | top-1 0,4707 · top-5 0,6406 |
-| На 38 верифицированных (clean) брендах | top-1 **0,5973** · top-5 0,7651 |
+| На 38 верифицированных брендах (30 чистых уличных классов + 8 продуктовых) | top-1 **0,5973** · top-5 0,7651 |
 
 ### Ключевые графики
 
@@ -145,9 +145,14 @@ ColorJitter, Rotation 10°, HorizontalFlip), val/test — Resize 255 +
 CenterCrop 224; `AdamW lr=5e-4`, `CosineAnnealingLR`,
 `CrossEntropyLoss(label_smoothing=0.05)`, `WeightedRandomSampler`;
 `batch=12`, CPU VPS 4 vCPU. Каждая эпоха логируется (val top-1/top-5/
-macro-F1), сохраняются `checkpoint_{stage}.pt`, `classes.json`,
-`data/metrics/cls_{stage}.json`; пост-шаги — `build_histories.py`,
-`tools/cloud/reeval.py`, `clip_baseline.py`, `analysis/dashboards.py`.
+macro-F1); `train_cls.py` сохраняет `checkpoint_{stage}.pt`, `classes.json`,
+`data/metrics/cls_{stage}.json` (`train_seconds`, `history`, `val`, `test`).
+Для финальной конфигурации `cls_finetune_v2_off.json` — результат
+переоценки (`n=512`, `n_classes_eval=88`, метрики и матрица), а история
+эпох и время обучения — в `histories.json` (`finetune_off`),
+`summary_results.json` и `data/train_ft_v2.log`. Пост-шаги —
+`build_histories.py`, `tools/cloud/reeval.py`, `clip_baseline.py`,
+`analysis/dashboards.py`.
 Ноутбук 04 читает метрики из S3 через boto3 (ключи — секреты проекта
 DataSphere) и строит сравнение/confusion/кривые.
 
@@ -161,20 +166,23 @@ CLIP zero-shot (0,4707/0,6406), чекпойнт 16,9 МБ работает на
 | Только улицы, ≥3 фото | 64 | 300 | 0,5433 | 0,7233 | 0,3436 |
 | Только улицы, все | 113 | 317 | 0,5080 | 0,6656 | 0,3059 |
 | **Улицы + Open Food Facts** | **119** | **516** | **0,5156** | **0,6680** | **0,4041** |
-| То же, 38 чистых брендов | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
+| То же, 38 верифицированных брендов* | 38 | 149 | **0,5973** | 0,7651 | 0,3128 |
 
 *В столбце N — размер тестового сплита; `evaluate()` отфильтровывает строки
 брендов, отсутствующих в train-`label_map`: для финальной модели оценено
 512 из 516 строк (`cls_finetune_v2_off.json`: `n=512`, `n_classes_eval=88`),
 для 113 классов — 311 из 317.*
 
+*38 верифицированных брендов = 30 чистых уличных классов + 8 продуктовых (OFF).*
+
 Главные выводы:
 
 1. **Второй домен (OFF) даёт +0,8 п.п. top-1 и +9,8 п.п. macro-F1** —
    выигрывают редкие классы long-tail.
 2. **Шум меток — ограничитель, но не единственная причина ошибок:** ручной
-   аудит 64 уличных классов дал 30 clean / 17 mixed / 17 noise; на чистых
-   брендах top-1 0,5973. Крупный разнородный класс работает как «мусорная
+   аудит 64 уличных классов дал 30 clean / 17 mixed / 17 noise; на 38
+   верифицированных брендах (30 чистых уличных классов + 8 продуктовых)
+   top-1 0,5973. Крупный разнородный класс работает как «мусорная
    корзина» ошибок.
 3. **Невоспроизводимость на малом наборе:** ранее полученные 0,5967 (64
    класса) при повторном прогоне не подтвердились (0,5433) — разброс ±5 п.п.
@@ -182,7 +190,8 @@ CLIP zero-shot (0,4707/0,6406), чекпойнт 16,9 МБ работает на
 4. Переход 160 → 224px дал +5 п.п. top-1 на раннем эксперименте: на 160px
    мелкие вывески неразличимы.
 
-*Примечание:* число 0,5973 на 38 чистых брендах относится к итоговой
+*Примечание:* число 0,5973 на 38 верифицированных брендах (30 чистых
+уличных классов + 8 продуктовых) относится к итоговой
 конфигурации 119 классов и приведено в отчёте; ранние эксперименты на
 64 классах (0,547 / 0,597) в отчёт не выносятся как невоспроизводимые.
 
@@ -266,7 +275,7 @@ brand-monitoring/
 ├── analysis/            dashboards.py
 ├── tools/brands/        сбор, каталог, сплиты, md_to_docx.py, make_presentation.py
 ├── tools/cloud/         upload_artifacts.py, reeval.py, evaluate_clean.py, make_notebooks.py
-├── notebooks/           4 ноутбука DataSphere (хранение, Spark, обучение, оценка)
+├── notebooks/           4 ноутбука DataSphere + executed/ (исполненные копии с выводами)
 ├── reports/             report.md/.docx, presentation.pptx, README_ARCHIVE.md, figures/
 ├── dist/                архивы датасета и артефактов (gitignored)
 └── data/                зоны raw/staged/curated, metrics (gitignored; metrics в архиве)
@@ -285,7 +294,7 @@ brand-monitoring/
   репозиторий не входят (рабочие заготовки остались вне сдачи в `notes/`).
 - **Метки уличного слоя частично шумные** (30 clean / 17 mixed / 17 noise из
   64 классов) — зафиксировано в `config/brand_quality.json` и отчёте.
-- **Яндекс Диск:** папка «Калинина_Виктория_Автоматизация_ML» со ссылкой https://disk.yandex.ru/d/PNFBovFv_u_g5Q;
+- **Яндекс Диск:** папка «Проект_ИМО» со ссылкой https://disk.yandex.ru/d/PNFBovFv_u_g5Q;
   внутри отчёт `Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx` (Word/PDF), `presentation.pptx`,
   `README.md`, `README_ARCHIVE.md` и архивы.
 
@@ -297,10 +306,12 @@ brand-monitoring/
   (3 750 файлов / 640,24 МБ: `curated/`, `staged/`, `models/final/`, `metrics/`, `reports/figures/`)
 - DataSphere (проект `brand-monitoring`, доступ для просмотра):
   https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab
-- Яндекс Диск, папка «Калинина_Виктория_Автоматизация_ML»: https://disk.yandex.ru/d/PNFBovFv_u_g5Q
+- Яндекс Диск, папка «Проект_ИМО»: https://disk.yandex.ru/d/PNFBovFv_u_g5Q
 - Отчёт (в папке Диска — под именем `Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx`): `reports/report.docx`
 - Презентация: `reports/presentation.pptx`
 - README и описание архивов: `README.md`, `reports/README_ARCHIVE.md`
+- Исполненные ноутбуки с выводами: `notebooks/executed/` (01, 02, 04);
+  в DataSphere — проект `brand-monitoring`
 - Архивы: `dist/brand_monitoring_dataset_v2.tar.gz`,
   `dist/brand_monitoring_artifacts.tar.gz`
 - Затраты: расчёт по тарифам (минимум ≈110–190 ₽) и фактические расходы

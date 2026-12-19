@@ -4,7 +4,7 @@
 Автоматизация машинного обучения · Итоговый проект по автоматизации ML-пайплайна
 на больших данных. Декабрь 2026. Автор: Калинина Виктория.
 
-- Яндекс Диск (папка «Калинина_Виктория_Автоматизация_ML»): https://disk.yandex.ru/d/PNFBovFv_u_g5Q
+- Яндекс Диск (папка «Проект_ИМО»): https://disk.yandex.ru/d/PNFBovFv_u_g5Q
 - DataSphere: https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab
 - GitHub: https://github.com/vikalinet/open_brands_bigdata
 
@@ -47,6 +47,7 @@ metrics/       cls_finetune_v2_off.json, histories.json, dataset_stats.csv,
                pipeline_funnel.json, summary_results.json и др.
 figures/       20 PNG: структура каталога, архитектура, воронка, кривые,
                confusion matrix, лицензии, примеры предсказаний
+notebooks/executed/ (01, 02, 04 — исполненные копии с выводами)
 README.md, report.md / report.docx (в папке Яндекс Диска —
 «Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx»), presentation.pptx,
 screenshots/ (3 скриншота: остановка DataSphere, структура бакета, каталог)
@@ -86,7 +87,7 @@ python tools/cloud/make_examples_cls.py
 | CLIP ViT-B-32 zero-shot | 85 | 0,4707 | 0,6406 | — |
 | EfficientNet-B0, только улица | 113 | 0,5080 | 0,6656 | 0,3059 |
 | EfficientNet-B0, улица + OFF | 119 | 0,5156 | 0,6680 | 0,4041 |
-| то же, 30 чистых брендов | 38 | 0,5973 | 0,7651 | — |
+| то же, 38 верифицированных брендов (30 чистых уличных + 8 продуктовых) | 38 | 0,5973 | 0,7651 | 0,3128 |
 
 ## Ограничения
 
