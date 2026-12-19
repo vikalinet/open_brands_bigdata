@@ -50,7 +50,7 @@ flowchart TD
 | FT | finetune | `splits_v2_rel.parquet` + pretrain-чекпойнт | `models/final/checkpoint_efficientnet_b0_119cls.pt`, `metrics/cls_finetune_v2_off.json` | timm EfficientNet-B0, PyTorch |
 | CLIP | baseline | `splits_v2_rel.parquet` | `metrics/clip_baseline.json` | open_clip ViT-B-32 |
 | DASH | визуализации | `data/metrics/*` + splits | `reports/figures/*.png` | matplotlib / seaborn |
-| UP | выгрузка в S3 | `curated/`, `staged/`, `models/`, `metrics/`, `reports/figures/` | бакет `bm-kalinina-artifacts` (3 750 файлов, 640,24 МБ) | boto3 |
+| UP | выгрузка в S3 | `curated/`, `staged/`, `models/`, `metrics/`, `reports/figures/` | бакет `bm-kalinina-artifacts` (3 750 файлов, 640,05 МБ) | boto3 |
 
 ## Оркестрация
 

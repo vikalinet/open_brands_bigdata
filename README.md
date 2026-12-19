@@ -84,7 +84,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 - **Оговорка о развёртывании:** все прогоны выполнены на одном узле (VPS
   Beget, 4 vCPU, 5,8 ГБ RAM), Spark в режиме `local[*]`; кластер Yandex Data
   Processing не запускался — в отчёте это указано явно. Производные слои
-  выгружены в бакет **`bm-kalinina-artifacts`** (3 750 файлов, 640,24 МБ,
+  выгружены в бакет **`bm-kalinina-artifacts`** (3 750 файлов, 640,05 МБ,
   0 ₽/мес в пределах бесплатного 1 ГБ).
 - Big data здесь — стадия ETL: из 151 млн строк в датасет попадает 3 415
   изображений, фильтрация и есть суть работы.
@@ -109,9 +109,9 @@ OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 з
 
 **Хранение:** медальон `raw/ → staged/ → curated/` — локальные зоны
 (gitignored), рабочая копия слоёв. Облачное хранилище — **Yandex Object
-Storage**, бакет **`bm-kalinina-artifacts`**: 3 750 файлов / 640,24 МБ
+Storage**, бакет **`bm-kalinina-artifacts`**: 3 750 файлов / 640,05 МБ
 (`curated/` 533,36 МБ, `staged/` 56,92 МБ, `models/final/` 33,27 МБ,
-`metrics/` 0,35 МБ, `reports/figures/` 16,35 МБ); сырьё `raw/` в облако не
+`metrics/` 0,35 МБ, `reports/figures/` 16,15 МБ); сырьё `raw/` в облако не
 загружается. Приёмы оптимизации: Parquet + ZSTD, WebP q85, партиционирование
 `first_letter` (27 партиций) и `industry/brand` (17 отраслей / 124 бренда),
 батчи по 500 тыс. строк против small files, явные схемы (`StructType` /
@@ -303,7 +303,7 @@ brand-monitoring/
 - Код (GitHub): https://github.com/vikalinet/open_brands_bigdata
 - Бакет Object Storage:
   https://console.yandex.cloud/folders/b1gb8escnm3kdgvh0815/storage/buckets/bm-kalinina-artifacts?versionsDisplay=false
-  (3 750 файлов / 640,24 МБ: `curated/`, `staged/`, `models/final/`, `metrics/`, `reports/figures/`)
+  (3 750 файлов / 640,05 МБ: `curated/`, `staged/`, `models/final/`, `metrics/`, `reports/figures/`)
 - DataSphere (проект `brand-monitoring`, доступ для просмотра):
   https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab
 - Яндекс Диск, папка «Проект_ИМО»: https://disk.yandex.ru/d/PNFBovFv_u_g5Q

@@ -248,7 +248,7 @@ def main() -> None:
     add_bullets(
         s,
         [
-            "**Бакет bm-kalinina-artifacts:** **3 750 файлов / 640,24 МБ**, "
+            "**Бакет bm-kalinina-artifacts:** **3 750 файлов / 640,05 МБ**, "
             "**0 ₽/мес**",
             "**Медальон:** raw → staged → curated; сырьё (~30 ГБ) в облако "
             "не грузится",
