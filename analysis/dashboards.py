@@ -457,17 +457,17 @@ def fig_architecture():
 
 def fig_pipeline_dag():
     """DAG пайплайна: стадии ETL, обучение, оценка и выгрузка артефактов."""
-    fig, ax = plt.subplots(figsize=(16, 9))
-    ax.set_xlim(0, 160)
-    ax.set_ylim(0, 92)
+    fig, ax = plt.subplots(figsize=(10, 7.4))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 80)
     ax.axis("off")
 
-    def box(x, y, w, h, text, color="#eef2f7", fs=8):
+    def box(x, y, w, h, text, color="#eef2f7", fs=9.5):
         patch = FancyBboxPatch(
             (x, y),
             w,
             h,
-            boxstyle="round,pad=0.25,rounding_size=1.0",
+            boxstyle="round,pad=0.25,rounding_size=0.9",
             linewidth=1.1,
             edgecolor="#4c566a",
             facecolor=color,
@@ -490,33 +490,34 @@ def fig_pipeline_dag():
             arrowprops=dict(
                 arrowstyle="->",
                 color="#4c566a",
-                lw=1.3,
+                lw=1.4,
                 shrinkA=2,
                 shrinkB=2,
             ),
         )
 
     def poly_arrow(points):
-        xs = [p[0] for p in points]
-        ys = [p[1] for p in points]
-        ax.plot(xs[:-1], ys[:-1], color="#4c566a", lw=1.3)
+        xs = [pt[0] for pt in points]
+        ys = [pt[1] for pt in points]
+        ax.plot(xs[:-1], ys[:-1], color="#4c566a", lw=1.4)
         arrow(xs[-2], ys[-2], xs[-1], ys[-1])
 
     ax.text(
-        80,
-        90,
-        "DAG пайплайна brand-monitoring: стадии, зависимости и артефакты",
+        50,
+        77.5,
+        "DAG пайплайна brand-monitoring",
         ha="center",
-        fontsize=14,
+        fontsize=15,
         fontweight="bold",
     )
     ax.text(
-        80,
-        86.5,
-        "Spark 4.0.1 local[*] · 01→02→03→04→05, 06→05 · "
-        "splits → pretrain → finetune / CLIP → metrics → S3 → DataSphere",
+        50,
+        73.8,
+        "Spark 4.0.1 local[*] · один узел (VPS, 4 vCPU) · "
+        "01→02→03→04→05, 06→05 · splits → pretrain → finetune / CLIP → "
+        "metrics → S3 → DataSphere",
         ha="center",
-        fontsize=8.5,
+        fontsize=8.2,
         color="#555555",
     )
 
@@ -526,163 +527,107 @@ def fig_pipeline_dag():
     ml = "#f3e8ff"
     out = "#ffe5e5"
 
-    # Верхний ряд: уличный слой Commons
-    box(1, 68, 17, 12, "Commons SQL-дамп\n17,6 ГиБ · 151 024 555 строк", src)
+    # Ряд 1: уличный слой Commons
+    box(1, 58, 16, 12, "Commons SQL-дамп\n17,6 ГиБ\n151 024 555 строк", src, 9)
     box(
-        21,
-        68,
-        16,
+        19,
+        58,
+        15,
         12,
-        "01 Парсинг\nPython + PyArrow\nAho-Corasick · 1,93 млн\n41 МБ Parquet+ZSTD",
+        "01 Парсинг\nPython + PyArrow\nAho-Corasick\n1,93 млн → 41 МБ",
         etl,
-        fs=7.5,
+        8.5,
     )
     box(
-        40,
-        68,
+        36,
+        58,
         17,
         12,
-        "02 Канонизация\npandas + Aho-Corasick\n304 288 · 223 бренда",
+        "02 Канонизация\npandas + Aho\n304 288 · 223 бренда",
         etl,
-        fs=7.5,
+        9,
     )
-    box(60, 68, 16, 12, "03 Скачивание\nCommons API · 3 волны\n24 569 JPEG", etl)
+    box(55, 58, 16, 12, "03 Скачивание\nCommons API\n24 569 JPEG", etl, 9)
     box(
-        79,
-        68,
-        20,
+        73,
+        58,
+        26,
         12,
         "04 OCR-гейт + pHash\nRapidOCR · 2 122 записи\n2 118 WebP / 124 бренда",
         etl,
-        fs=7.5,
+        9,
     )
+    for x1, x2 in [(17, 19), (34, 36), (53, 55), (71, 73)]:
+        arrow(x1, 64, x2, 64)
+
+    # Ряд 2: Open Food Facts и консолидация
+    box(1, 39, 16, 11, "Open Food Facts\n12,93 ГБ\n4,95 млн записей", src, 9)
     box(
-        103,
-        68,
-        26,
-        12,
-        "05 Консолидация (Spark)\nParquet+ZSTD · metadata+splits\n"
-        "partition industry/brand",
+        19,
+        39,
+        25,
+        11,
+        "06 OFF (Spark 4.0.1)\nrlike + when() без UDF\n2 820 записей",
         etl,
-        fs=7.5,
+        9,
     )
-
-    for x1, x2 in [(18, 21), (37, 40), (57, 60), (76, 79)]:
-        arrow(x1, 74, x2, 74)
-
-    # Средний ряд: Open Food Facts
-    box(1, 46, 17, 11, "Open Food Facts\n12,93 ГБ · 4,95 млн записей", src)
     box(
-        21,
-        46,
+        66,
+        39,
         30,
         11,
-        "06 OFF (Spark 4.0.1)\nrlike + when() без UDF\n2 820 записей · партиции brand",
+        "05 Консолидация (Spark)\nParquet+ZSTD · partition industry/brand\n"
+        "metadata.parquet + splits",
         etl,
-        fs=7.5,
+        8.4,
     )
-    arrow(18, 51.5, 21, 51.5)
-    arrow(51, 51.5, 103, 68)
+    arrow(17, 44.5, 19, 44.5)
+    arrow(44, 44.5, 66, 44.5)
+    arrow(86, 58, 81, 50)
 
-    # Сплиты и ML-стадии
+    # Ряд 3: сплиты и ML-стадии
+    box(1, 21, 19, 11, "CLIP ViT-B-32\nzero-shot · 85 классов\n512 фото", ml, 8.6)
     box(
-        54,
-        26,
-        24,
+        43,
+        21,
+        23,
         11,
         "splits_v2_rel.parquet\n3 415 записей · 124 бренда\n"
-        "3 411 файлов (2 118 WebP + 1 293 JPEG)",
+        "3 411 файлов (2 118 WebP +\n1 293 JPEG)",
         cur,
-        fs=7.2,
+        8.0,
     )
-    arrow(116, 68, 78, 37)
-    arrow(84, 46, 72, 37)
+    box(68, 21, 14, 11, "pretrain\nproduct/logo\n5 эпох", ml, 8.8)
+    box(84, 21, 15, 11, "finetune\n119 классов\n12 эпох", ml, 8.8)
+    arrow(78, 39, 56, 32)
+    arrow(43, 26.5, 20, 26.5)
+    arrow(66, 26.5, 68, 26.5)
+    arrow(82, 26.5, 84, 26.5)
 
+    # Ряд 4: метрики, отчёт, S3/DataSphere
     box(
-        82,
-        26,
+        43,
+        3,
         17,
         11,
-        "pretrain\nproduct/logo · 5 эпох\nEfficientNet-B0 @224",
-        ml,
-        fs=7.2,
-    )
-    box(
-        103,
-        26,
-        18,
-        11,
-        "finetune\n119 классов · 12 эпох\nEfficientNet-B0 @224",
-        ml,
-        fs=7.2,
-    )
-    box(
-        125,
-        26,
-        24,
-        11,
-        "metrics/ + figures/\nconfusion · histories.json\npredictions.csv · 20 PNG",
+        "metrics/ + figures/\nhistories · confusion\npredictions · 20 PNG",
         out,
-        fs=7.2,
+        8.2,
     )
-    arrow(78, 31.5, 82, 31.5)
-    arrow(99, 31.5, 103, 31.5)
-    arrow(121, 31.5, 125, 31.5)
-
+    box(62, 3, 16, 11, "report.docx\npresentation.pptx\nдашборды", out, 8.4)
     box(
-        54,
-        7,
-        24,
-        11,
-        "CLIP ViT-B-32 zero-shot\n85 классов · 512 фото\nopen_clip · baseline",
-        ml,
-        fs=7.2,
-    )
-    arrow(66, 26, 66, 18)
-    poly_arrow([(66, 7), (66, 3.8), (145, 3.8), (145, 26)])
-
-    box(
-        105,
-        46,
-        24,
-        11,
-        "report.docx\npresentation.pptx\nдашборды",
-        out,
-        fs=7.2,
-    )
-    box(
-        82,
-        7,
+        80,
+        3,
         19,
         11,
-        "DataSphere\nноутбуки 01 / 02 / 04\nчтение S3 · Spark · оценка",
+        "S3: bm-kalinina-artifacts\n→ DataSphere 01/02/04\nSpark · оценка",
         out,
-        fs=7.2,
+        8.2,
     )
-    box(
-        105,
-        7,
-        24,
-        11,
-        "S3: bm-kalinina-artifacts\ncurated · staged · models\n"
-        "metrics · reports/figures",
-        out,
-        fs=7.2,
-    )
-    arrow(132, 37, 124, 46)
-    arrow(130, 26, 125, 18)
-    arrow(105, 12.5, 101, 12.5)
-
-    ax.text(
-        80,
-        2.2,
-        "Один узел вычислений (VPS, 4 vCPU), Spark 4.0.1 local[*] · "
-        "Managed Airflow не разворачивался: стадии запускаются скриптами",
-        ha="center",
-        fontsize=8,
-        style="italic",
-        color="#4a4a4a",
-    )
+    arrow(19, 21, 45, 14)
+    arrow(88, 21, 58, 14)
+    arrow(60, 8.5, 62, 8.5)
+    poly_arrow([(51.5, 3), (51.5, 1.0), (89.5, 1.0), (89.5, 3)])
 
     plt.tight_layout()
     Path("dag").mkdir(exist_ok=True)

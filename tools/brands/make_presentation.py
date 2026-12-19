@@ -79,7 +79,7 @@ def add_bullets(slide, items, left=0.7, top=1.9, width=6.0, size=16):
 
 
 def add_image(slide, name, left, top, width):
-    path = FIG / name
+    path = (ROOT / name) if "/" in name else (FIG / name)
 
     if not path.exists():
         return False
@@ -184,26 +184,25 @@ def main() -> None:
     s = add_slide(
         prs,
         "Архитектура и сервисы",
-        "Spark 4.0.1 local[*] · Parquet + ZSTD · RapidOCR/ImageHash · "
+        "Spark 4.0.1 local[*] · Parquet + ZSTD · RapidOCR · "
         "Object Storage · DataSphere",
     )
     add_bullets(
         s,
         [
-            "**01** Парсинг SQL → Parquet: **64,2 мин**, **39 183 строк/с**",
-            "**02** Канонизация бренда: **pandas + Aho-Corasick**",
-            "**03** Скачивание через **Commons API**, **3 волны**",
-            "**04** **RapidOCR + pHash**: **2 122 записи / 124 бренда**",
-            "**05** Консолидация: партиции **industry/brand**",
-            "**06** **OFF:** Spark **rlike + when()**, **2 820 записей**",
+            "**ETL:** 01→02→03→04→05 и 06→05 — DAG справа; "
+            "**Spark 4.0.1** в 05–06 и ноутбуке 02",
             "**ML:** **EfficientNet-B0** (pretrain → finetune **119** классов) "
             "+ **CLIP** zero-shot",
-            "**Сервисы:** Object Storage, DataSphere, GitHub, Commons API, OFF",
+            "**Сервисы:** Object Storage, DataSphere, GitHub, Commons API, OFF, "
+            "**RapidOCR**",
+            "**Один узел** VPS 4 vCPU, Spark local[*]; масштабирование — смена "
+            "`master` в конфиге",
         ],
-        width=5.6,
-        size=13,
+        width=5.4,
+        size=14,
     )
-    add_image(s, "candidates_per_brand.png", 6.6, 2.0, 6.0)
+    add_image(s, "dag/pipeline_dag.png", 6.2, 1.85, 6.8)
 
     # 4 — processing criteria
     s = add_slide(
@@ -216,29 +215,18 @@ def main() -> None:
         s,
         ["Пункт", "Как реализовано"],
         [
-            ["**Тип файлов**", "SQL→Parquet, JPEG→WebP q85 (**1,2 ГБ → 479 МБ**)"],
-            ["**Схема**", "явные **StructType/pa.schema** (01/02/06), партиции 05"],
-            ["**Сжатие**", "префильтр + **ZSTD**: **17,6 ГиБ → 41 МБ** (1,93 млн)"],
+            ["**Тип файлов**", "SQL→Parquet · JPEG→WebP q85 · OFF→Parquet"],
+            ["**Схема**", "явные **StructType/pa.schema** + Hive-партиции"],
+            ["**Сжатие**", "**ZSTD**: 17,6 ГиБ → 41 МБ · WebP: 1,2 ГБ → 479 МБ"],
             [
                 "**Партиционирование**",
-                "**first_letter (27)** → **industry/brand (124)**",
+                "**first_letter (27)** → **industry/brand (17 / 124)**",
             ],
-            ["**Кеширование**", "**.cache() в 05/06**, Catalyst без UDF"],
-            ["**DAG**", "**pipeline_dag.md** + Mermaid + run_street_pipeline.py"],
+            ["**Кеширование**", "**.cache() в Spark 05/06** · Catalyst без UDF"],
+            ["**DAG**", "**pipeline_dag.md** + PNG-схема (слайд 3)"],
         ],
-        top=2.05,
+        top=2.25,
         width=11.9,
-    )
-    add_bullets(
-        s,
-        [
-            "**Spark 4.0.1 local[*]** · Parquet+ZSTD · Hive-партиции · "
-            "**DAG:** 01→02→03→04→05, 06→05, splits→pretrain→finetune / CLIP"
-        ],
-        left=0.7,
-        top=5.35,
-        width=11.9,
-        size=12,
     )
 
     # 5 — storage
@@ -248,19 +236,17 @@ def main() -> None:
     add_bullets(
         s,
         [
-            "**Бакет bm-kalinina-artifacts:** **3 750 файлов / 640,05 МБ**, "
+            "**Бакет bm-kalinina-artifacts:** **3 750 файлов / 640,05 МБ** · "
             "**0 ₽/мес**",
             "**Медальон:** raw → staged → curated; сырьё (~30 ГБ) в облако "
             "не грузится",
-            "**Форматы:** Parquet+ZSTD (метаданные), **WebP q85** "
-            "(**1,2 ГБ → 479 МБ**)",
-            "**Партиции:** first_letter (**27**) → industry/brand (**17 / 124**)",
-            "**Small files:** батчи по **500 тыс.** строк",
-            "**Выбор:** S3 читает бинарные объекты напрямую, дешевле СУБД; "
-            "20 PNG в figures/",
+            "**Форматы и партиции:** Parquet+ZSTD, **WebP q85**; "
+            "**first_letter (27)** → **industry/brand (17 / 124)**",
+            "**Облако:** **≈11 ₽** за сеанс (CPU c1.4), **ресурсы остановлены** — "
+            "JupyterLab «Неактивный», ВМ и кластеров нет",
         ],
         width=5.9,
-        size=13,
+        size=14,
     )
     add_image(s, "license_pie.png", 6.9, 1.9, 5.6)
 
@@ -295,12 +281,8 @@ def main() -> None:
         [
             "**Работоспособность:** top-1 **0,5156** против **0,0084** "
             "случайного (≈**61×**); top-5 **0,6680** (≈**16×**)",
-            "**Вклад OFF:** **+0,8** п.п. top-1 и **+9,8** п.п. macro-F1 "
-            "(именно редкие классы)",
-            "**Время:** pretrain **905 с** + finetune **2 384 с** на CPU (4 vCPU); "
-            "чекпойнт **16,9 МБ**",
-            "**Тест:** 512 из 516 записей, **88** классов из 119; "
-            "**CLIP:** 0,4707 / 0,6406 (85 классов)",
+            "**Тест:** 512 из 516 записей, **88** классов из 119 · "
+            "чекпойнт **16,9 МБ** (CPU)",
         ],
         left=0.7,
         top=4.65,
@@ -314,22 +296,17 @@ def main() -> None:
     add_bullets(
         s,
         [
-            "**Бизнес:** автобренд-мониторинг улицы и полки вместо ручного аудита",
-            "**Лицензии:** **850** коммерчески пригодных фото (CC0/PD/CC BY), "
-            "атрибуция сохранена",
-            "**Исследование:** OFF дал **+0,8 п.п. top-1** и **+9,8 п.п. macro-F1** "
-            "(редкие классы)",
-            "**Модель:** EfficientNet-B0 @224px, **119** классов: top-1 **0,5156** · "
-            "top-5 **0,6680** · macro-F1 **0,4041**",
-            "**Чистые бренды:** **38** верифицированных (30 чистых + 8 OFF): "
-            "top-1 **0,5973** · top-5 **0,7651**",
-            "**Ограничения:** шумные метки (30 clean / 17 mixed / 17 noise), "
-            "1 узел Spark local[*]",
-            "**Вне объёма:** YOLO и синтетика; 0,5967 (64 кл.) не воспроизвёлся "
-            "(0,5433)",
+            "**Бизнес:** автобренд-мониторинг улицы и полки на открытых данных "
+            "вместо ручного аудита; **850** фото коммерчески пригодны "
+            "(CC0/PD/CC BY)",
+            "**Исследование:** второй домен Open Food Facts заметно улучшил "
+            "качество на редких брендах (рост macro-F1)",
+            "**Ограничения:** шумные метки и long-tail; для production — больше "
+            "данных на класс, чистка меток и детекция логотипа",
+            "**Вне объёма:** YOLO и синтетика",
         ],
         width=11.9,
-        size=15,
+        size=16,
     )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
