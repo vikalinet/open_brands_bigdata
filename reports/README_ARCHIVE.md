@@ -4,6 +4,10 @@
 Автоматизация машинного обучения · Итоговый проект по автоматизации ML-пайплайна
 на больших данных. Декабрь 2026. Автор: Калинина Виктория.
 
+- Яндекс Диск (папка «Калинина_Виктория_Автоматизация_ML»): https://disk.yandex.ru/d/PNFBovFv_u_g5Q
+- DataSphere: https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab
+- GitHub: https://github.com/vikalinet/open_brands_bigdata
+
 ## Что в архивах
 
 ### `brand_monitoring_dataset_v2.tar.gz` (~500 МБ)
@@ -41,8 +45,11 @@ models/
   classes_119.json                      порядок классов для softmax
 metrics/       cls_finetune_v2_off.json, histories.json, dataset_stats.csv,
                pipeline_funnel.json, summary_results.json и др.
-figures/       19 PNG: архитектура, воронка, кривые, confusion matrix, лицензии
-report.md / report.docx / presentation.pptx
+figures/       20 PNG: структура каталога, архитектура, воронка, кривые,
+               confusion matrix, лицензии, примеры предсказаний
+README.md, report.md / report.docx (в папке Яндекс Диска —
+«Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx»), presentation.pptx,
+screenshots/ (3 скриншота: остановка DataSphere, структура бакета, каталог)
 ```
 
 ## Как воспроизвести
@@ -58,16 +65,18 @@ python etl/04_ocr_gate.py
 python etl/06_openfoodfacts.py --any-country --workers 8
 python etl/05_build_parquet.py
 
-# 2. Сплиты и обучение
+# 2. Сплиты и обучение финальной модели (119 классов)
 python tools/brands/build_splits_v2.py
 python training/train_cls.py --stage pretrain --epochs 5
 python training/train_cls.py --stage finetune --epochs 12 \
-    --min-class-size 3 --manifest data/curated/splits_v2.parquet
+    --manifest data/curated/splits_v2_rel.parquet
 
 # 3. Метрики и графики
-python training/clip_baseline.py --manifest data/curated/splits_v2.parquet
+python training/clip_baseline.py --manifest data/curated/splits_v2_rel.parquet
 python tools/brands/build_histories.py
+python tools/cloud/reeval.py
 python analysis/dashboards.py
+python tools/cloud/make_examples_cls.py
 ```
 
 ## Результаты (test)

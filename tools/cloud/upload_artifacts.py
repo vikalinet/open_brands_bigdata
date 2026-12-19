@@ -186,7 +186,8 @@ def main() -> None:
     print(f"готово: загружено {ok}, пропущено (уже было) {skipped}")
     print(
         "\nпроверка в консоли: "
-        f"https://console.yandex.cloud/storage/buckets/{args.bucket}"
+        "https://console.yandex.cloud/folders/b1gb8escnm3kdgvh0815/"
+        f"storage/buckets/{args.bucket}?versionsDisplay=false"
     )
 
 

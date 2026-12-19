@@ -160,6 +160,77 @@ def notebook_spark() -> dict:
             ),
             code(CONNECT),
             md(
+                "## Подготовка окружения: PySpark и Java\n"
+                "\n"
+                "В образе DataSphere `DS Default` нет PySpark и JVM. Ячейка ниже "
+                "ставит\n"
+                "`pyspark==4.0.1` в пользовательский `site-packages` и при "
+                "необходимости\n"
+                "скачивает портативный Temurin JRE 17 в `~/jre17`; локально эти "
+                "шаги\n"
+                "пропускаются, если окружение уже готово."
+            ),
+            code("""import importlib.util
+import os
+import platform
+import shutil
+import site
+import subprocess
+import sys
+from pathlib import Path
+
+os.environ["SPARK_LOCAL_IP"] = "127.0.0.1"
+os.environ["SPARK_LOCAL_HOSTNAME"] = "127.0.0.1"
+
+if importlib.util.find_spec("pyspark") is None:
+    print("устанавливаю pyspark==4.0.1 в user-site...")
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--user", "pyspark==4.0.1"],
+        check=True,
+    )
+    user_site = subprocess.check_output(
+        [sys.executable, "-m", "site", "--user-site"], text=True
+    ).strip()
+    if user_site:
+        site.addsitedir(user_site)
+
+import pyspark
+
+print("pyspark:", pyspark.__version__, "|", pyspark.__file__)
+
+jre_dir = Path.home() / "jre17"
+java_bin = jre_dir / "bin" / "java"
+
+if not java_bin.exists() and shutil.which("java") is None:
+    if platform.system() == "Linux":
+        import urllib.request
+
+        print("скачиваю Temurin JRE 17...")
+        archive = Path("/tmp/jre17.tar.gz")
+        url = (
+            "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/"
+            "jre/hotspot/normal/eclipse"
+        )
+        urllib.request.urlretrieve(url, archive)
+        jre_dir.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["tar", "-xzf", str(archive), "-C", str(jre_dir), "--strip-components=1"],
+            check=True,
+        )
+    else:
+        print("Java не найдена — установите JDK 17 и задайте JAVA_HOME")
+
+if java_bin.exists():
+    os.environ["JAVA_HOME"] = str(jre_dir)
+    os.environ["PATH"] = f"{jre_dir / 'bin'}:{os.environ.get('PATH', '')}"
+elif shutil.which("java") and not os.environ.get("JAVA_HOME"):
+    java_path = Path(shutil.which("java")).resolve()
+    os.environ["JAVA_HOME"] = str(java_path.parent.parent)
+
+print("JAVA_HOME:", os.environ.get("JAVA_HOME"))
+java_cmd = str(java_bin) if java_bin.exists() else "java"
+subprocess.run([java_cmd, "-version"], check=False)"""),
+            md(
                 "## Spark-сессия\n"
                 "\n"
                 "Для S3 нужны два пакета Hadoop-AWS: `hadoop-aws` и "
@@ -181,6 +252,10 @@ else:
 spark = (
     SparkSession.builder
     .appName("brand-monitoring")
+    .master("local[*]")
+    .config("spark.driver.host", "127.0.0.1")
+    .config("spark.driver.bindAddress", "127.0.0.1")
+    .config("spark.ui.enabled", "false")
     .config("spark.jars.packages", pkgs)
     .config("spark.hadoop.fs.s3a.endpoint", "https://storage.yandexcloud.net")
     .config("spark.hadoop.fs.s3a.access.key", os.environ["AWS_ACCESS_KEY_ID"])
@@ -227,9 +302,10 @@ by_industry.show(truncate=False)"""),
             md(
                 "## Топ-бренды и long-tail\n"
                 "\n"
-                "Long-tail — причина, по которой в обучении стоит "
-                "`--min-class-size 3`:\n"
-                "медиана 3 фото на класс, часть брендов представлена 1–2 кадрами."
+                "Long-tail: часть брендов представлена 1–2 кадрами; финальная "
+                "модель\n"
+                "обучалась на всех 119 классах (`min-class-size 1`) с "
+                "`WeightedRandomSampler`."
             ),
             code("""import numpy as np
 

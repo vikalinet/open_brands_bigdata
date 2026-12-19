@@ -112,8 +112,9 @@ Spark в режиме `local[*]`. Кластер Yandex Data Processing не
 
 ### 1.5. Визуализации
 
-Все графики генерируются скриптом `analysis/dashboards.py` (13 функций,
-19 PNG в `reports/figures/`). Ключевые:
+Графики генерируются `analysis/dashboards.py` (13 функций) и
+`tools/cloud/make_examples_cls.py`; всего в `reports/figures/` 20 PNG
+(включая схему архитектуры и структуру каталога из §1.6). Ключевые:
 
 | Файл | Что показывает |
 |---|---|
@@ -129,6 +130,34 @@ Spark в режиме `local[*]`. Кластер Yandex Data Processing не
 
 ![Рис. 3. Распределение curated-датасета по брендам](figures/brands_curated.png)
 
+### 1.6. Структура проекта, код и README
+
+Код проекта — в репозитории GitHub:
+https://github.com/vikalinet/open_brands_bigdata (ветка `main`); структура
+каталогов — на Рис. 4. Назначение ключевых каталогов:
+
+| Каталог / файл | Назначение |
+|---|---|
+| `etl/` | стадии 00–06: парсинг Commons, канонизация, скачивание, OCR-гейт, Spark-консолидация, OFF; `common.py`, `spark_session.py` |
+| `training/` | `train_cls.py` (pretrain/finetune), `clip_baseline.py`, `export_artifacts.py` |
+| `synthesis/` | `fetch_logo_assets.py` — логотипы Wikidata P154 |
+| `analysis/` | `dashboards.py` — 13 графиков и дашбордов |
+| `tools/brands/`, `tools/cloud/` | сборка каталога, сплитов, историй и отчёта (`md_to_docx.py`, `make_presentation.py`); выгрузка в S3 (`upload_artifacts.py`), `reeval.py`, `make_examples_cls.py`, генератор ноутбуков |
+| `notebooks/` | 4 ноутбука DataSphere: 01 — хранение в S3, 02 — Spark-обработка, 03 — GPU-демо (опционально), 04 — оценка и сравнение |
+| `config/`, `dag/`, `docs/` | `settings.yaml`, каталог брендов, `brand_quality.json`; DAG стадий; обзор открытых источников и лицензий |
+| `reports/` | `report.md/.docx`, `presentation.pptx`, `README_ARCHIVE.md`, `figures/` (20 PNG), `screenshots/` (скриншоты облака) |
+| `data/`, `models/final/`, `dist/` | локальные зоны `raw → staged → curated` + `metrics/`; финальные чекпойнты; архивы датасета и артефактов |
+
+![Рис. 4. Структура каталога проекта (репозиторий, данные, артефакты)](figures/project_structure.png)
+
+**README и инструкция воспроизведения.** `README.md` (разделы 7–8) содержит
+окружение, полный цикл команд ETL → сплиты → обучение → метрики и структуру
+репозитория; файл входит в репозиторий GitHub, архив
+`brand_monitoring_artifacts.tar.gz` и папку проекта на Яндекс Диске.
+**Итоговые визуализации и дашборды** — `analysis/dashboards.py` (13 функций) и
+`tools/cloud/make_examples_cls.py`; 20 PNG в `reports/figures/`, ключевые
+включены в отчёт и README.
+
 ---
 
 ## 2. Хранение данных
@@ -137,7 +166,7 @@ Spark в режиме `local[*]`. Кластер Yandex Data Processing не
 
 Выбрано **объектное хранилище Yandex Object Storage** (S3-совместимое):
 создан бакет `bm-kalinina-artifacts` в каталоге `kalinina-victoria`
-(**3 746 файлов, 639,78 МБ**). Локальные зоны `data/raw → staged → curated`
+(**3 750 файлов, 640,24 МБ**). Локальные зоны `data/raw → staged → curated`
 используются как рабочая копия слоёв.
 
 Обоснование:
@@ -183,16 +212,18 @@ Spark в режиме `local[*]`. Кластер Yandex Data Processing не
 
 | Префикс | Файлов | Размер |
 |---|---:|---:|
-| `curated/` (изображения, `metadata.parquet`, splits) | 3 537 | 533,4 МБ |
-| `staged/` (dump_parsed, candidates_meta, off_meta, OCR-результаты) | 173 | 56,9 МБ |
-| `models/final/` (чекпойнты 119 классов и pretrain, classes_119.json) | 3 | 33,3 МБ |
-| `metrics/` (JSON/CSV экспериментов) | 15 | 0,3 МБ |
-| `reports/figures/` (графики) | 18 | 15,9 МБ |
-| **Итого** | **3 746** | **639,78 МБ** |
+| `curated/` (изображения, `metadata.parquet`, splits) | 3 537 | 533,36 МБ |
+| `staged/` (dump_parsed, candidates_meta, off_meta, OCR-результаты) | 173 | 56,92 МБ |
+| `models/final/` (чекпойнты 119 классов и pretrain, classes_119.json) | 3 | 33,27 МБ |
+| `metrics/` (JSON/CSV экспериментов + `industry_stats` из ноутбука 02) | 17 | 0,35 МБ |
+| `reports/figures/` (графики, схема, структура каталога) | 20 | 16,35 МБ |
+| **Итого** | **3 750** | **640,24 МБ** |
 
 Сырьё `raw/` (17,6 ГиБ Commons + 12,93 ГБ OFF + скачанные кандидаты) в бакет
 не загружается: оно воспроизводимо стадиями 01–06 и не нужно проверяющему;
-в облако выгружены только производные слои (~640 МБ).
+в облако выгружены только производные слои (~640 МБ). Скриншот структуры
+бакета — Рис. 14 (консоль показывает размер в МиБ: 610,59 МиБ ≈ 640,24 МБ
+по S3 API).
 
 ### 2.3. Схема ETL-пайплайна
 
@@ -220,7 +251,7 @@ Spark в режиме `local[*]`. Кластер Yandex Data Processing не
 | RapidOCR (onnxruntime) + ImageHash | OCR-гейт и pHash-кластеры (04) |
 | VPS Beget (4 vCPU, 5,8 ГБ RAM) | ETL, OCR, обучение и оценка |
 | PyTorch + timm (EfficientNet-B0), open_clip (ViT-B-32) | pretrain/finetune и CLIP-baseline |
-| Yandex Object Storage (`bm-kalinina-artifacts`) | хранение curated/staged/models/metrics/figures (3 746 файлов, 639,78 МБ) |
+| Yandex Object Storage (`bm-kalinina-artifacts`) | хранение curated/staged/models/metrics/figures (3 750 файлов, 640,24 МБ) |
 | Yandex DataSphere (`brand-monitoring`) | проверочные ноутбуки 01/02/04, читают артефакты из S3 |
 | GitHub (`vikalinet/open_brands_bigdata`) | код, отчёт, презентация |
 
@@ -318,7 +349,7 @@ width, height, status, industry, phash_cluster, split, code`.
 | Изображения | ~1,2 ГБ (JPEG) | 479 МБ (2 118 WebP) | WebP q=85 |
 | OFF (источник) | 12,93 ГБ | 0,2 МБ (2 820 записей staged) | отбор + Parquet+ZSTD |
 
-![Рис. 4. Распределение разрешений изображений после ETL](figures/image_sizes.png)
+![Рис. 5. Распределение разрешений изображений после ETL](figures/image_sizes.png)
 
 ### 3.4. Партиционирование
 
@@ -475,8 +506,8 @@ CPU.
 0,4041. Модель превосходит CLIP zero-shot (0,4707 top-1 / 0,6406 top-5), хотя
 классов у неё больше (119 против 85). На 38 чистых брендах (149 тестовых фото)
 top-1 **0,5973**, top-5 **0,7651**, macro-F1 0,3128. Чекпойнт занимает 16,9 МБ
-и работает на CPU; примеры верных/ошибочных предсказаний — Рис. 8–9
-(финальная 119-классовая модель), confusion matrix — Рис. 7.
+и работает на CPU; примеры верных/ошибочных предсказаний — Рис. 9–10
+(финальная 119-классовая модель), confusion matrix — Рис. 8.
 
 **Главный вывод — вклад второй доменной выборки.** При почти одинаковом
 числе классов (113 против 119) добавление 1 293 packshots дало
@@ -496,15 +527,15 @@ top-1 **0,5973**, top-5 **0,7651**, macro-F1 0,3128. Чекпойнт заним
 Lancewood) и омонимы каталога. На 224px мелкие логотипы на уличных фото
 теряются — это ограничение разрешения, а не архитектуры.
 
-![Рис. 5. Сравнение экспериментов по top-1](figures/experiments_comparison.png)
+![Рис. 6. Сравнение экспериментов по top-1](figures/experiments_comparison.png)
 
-![Рис. 6. Кривые обучения: val top-1 по эпохам](figures/training_curves.png)
+![Рис. 7. Кривые обучения: val top-1 по эпохам](figures/training_curves.png)
 
-![Рис. 7. Confusion matrix, 20 самых населённых брендов test](figures/confusion_matrix.png)
+![Рис. 8. Confusion matrix, 20 самых населённых брендов test](figures/confusion_matrix.png)
 
-![Рис. 8. Примеры верных предсказаний финальной модели (119 классов)](figures/predictions_correct.png)
+![Рис. 9. Примеры верных предсказаний финальной модели (119 классов)](figures/predictions_correct.png)
 
-![Рис. 9. Примеры ошибок финальной модели (119 классов)](figures/predictions_wrong.png)
+![Рис. 10. Примеры ошибок финальной модели (119 классов)](figures/predictions_wrong.png)
 
 ---
 
@@ -521,9 +552,9 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 - **Товарные знаки:** изображения логотипов используются в исследовательских
   целях; БД не претендует на права на знаки.
 
-![Рис. 10. Состав лицензий curated-датасета](figures/license_pie.png)
+![Рис. 11. Состав лицензий curated-датасета](figures/license_pie.png)
 
-![Рис. 11. Лицензии по отраслям](figures/license_by_industry.png)
+![Рис. 12. Лицензии по отраслям](figures/license_by_industry.png)
 
 ---
 
@@ -534,29 +565,38 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 | Что | Ссылка |
 |---|---|
 | GitHub | https://github.com/vikalinet/open_brands_bigdata |
-| Бакет Object Storage | https://console.yandex.cloud/storage/buckets/bm-kalinina-artifacts |
-| DataSphere (просмотр) | https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab |
-| Яндекс Диск «Проект_№Группы» | _заполнить_ |
+| Бакет Object Storage | https://console.yandex.cloud/folders/b1gb8escnm3kdgvh0815/storage/buckets/bm-kalinina-artifacts?versionsDisplay=false |
+| DataSphere (проект `brand-monitoring`, просмотр) | https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab |
+| Яндекс Диск — папка «Калинина_Виктория_Автоматизация_ML» | https://disk.yandex.ru/d/PNFBovFv_u_g5Q |
+
+Папка «Калинина_Виктория_Автоматизация_ML» на Яндекс Диске: отчёт
+`Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx` (и PDF при экспорте), `presentation.pptx`,
+`README.md`, `README_ARCHIVE.md`, архивы `brand_monitoring_dataset_v2.tar.gz`
+и `brand_monitoring_artifacts.tar.gz`.
+Доступ к проекту DataSphere — у преподавателя (роль Admin); бакет
+`bm-kalinina-artifacts` находится в каталоге `kalinina-victoria`.
 
 ### 6.2. Затраты
 
-**Фактические расходы:** Object Storage — 640 МБ в пределах бесплатного
-1 ГБ → **0 ₽/мес**; вычислительные ресурсы DataSphere запускаются только на
-время проверочных ноутбуков (~5–9 ₽). Расчёт по официальным тарифам
-декабря 2026 (с НДС):
+**Фактические расходы:** Object Storage — 3 750 файлов / 640,24 МБ
+(610,59 МиБ в консоли) в пределах бесплатного объёма → **0 ₽/мес**;
+вычислительные ресурсы DataSphere запускались только на один проверочный
+сеанс ноутбуков 01→04→02: ~36 мин (по меткам выполнения и остановке
+конфигурации в 08:35) × 18,72 ₽/ч для CPU `c1.4` → **≈ 11 ₽**. Кластер
+Data Processing и GPU не запускались (0 ₽). Итог фактических расходов
+Yandex Cloud за проект: **≈ 11 ₽** (детализация биллинга в учебном облаке
+недоступна; оценка по длительности сеанса и тарифу 18,72 ₽/ч).
 
-| Статья | Объём | Расчётная цена |
+| Статья | Объём | Стоимость |
 |---|---|---|
-| Object Storage | 660 МБ × 1 мес (в пределах 1 ГБ) | 0 ₽ |
-| DataSphere CPU (c1.4), 6–10 ч | 112–190 ₽ | 112–190 ₽ |
-| Data Processing (1 master + 2 worker), 4 ч | опционально | 460–620 ₽ |
-| GPU T4, 3 ч | не требуется | 505 ₽ |
-| **Факт: Object Storage 640 МБ** | | **0 ₽/мес** |
-| **Расчёт: минимум без кластера** | | **≈ 110–190 ₽** |
-| **Расчёт: с кластером** | | **≈ 570–810 ₽** |
+| Object Storage Standard | 640,24 МБ × 1 мес (≈ 0,61 ГиБ) | **0 ₽/мес** (в пределах бесплатного объёма) |
+| DataSphere CPU `c1.4` | 1 сеанс ≈ 0,6 ч × 18,72 ₽/ч | **≈ 11 ₽** |
+| Data Processing (1 master + 2 worker) | не создавался | 0 ₽ |
+| GPU T4 | не использовался | 0 ₽ |
+| **Итого фактические расходы** | | **≈ 11 ₽** |
 
 Обучение шло на VPS Beget (CPU), поэтому GPU-время в облаке не
-расходовалось.
+расходовалось; ресурсы остановлены (Рис. 13, 15), дальнейших списаний нет.
 
 ### 6.3. Что не выполнено
 
@@ -568,31 +608,63 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
    по времени стадии (gzip-парсинг 01, Commons API 03, OCR 04) не
    распараллеливаются средствами Spark, поэтому кластер не дал бы
    пропорционального ускорения — выбрана экономия ресурсов. Обработка
-   151 млн строк заняла 64,2 мин (39 183 строк/с).
+   151 млн строк заняла 64,2 мин (39 183 строк/с). При этом Spark
+   использовался: `etl/06` (12,93 ГБ / 4,95 млн записей OFF) и `etl/05`
+   (curated Parquet+ZSTD, Hive-партиции), а в облаке ноутбук 02
+   (`02_processing_spark.ipynb`) выполнен на Spark 4.0.1 (`local[*]`):
+   чтение `curated/metadata.parquet` из S3, 2 122 строки, 17 отраслей,
+   запись `metrics/industry_stats`.
 2. **Детекция YOLOv8s и синтетика** — вне объёма: 30 тыс. композитов
    потребовали бы ~1,2 ГБ и ещё суток GPU-времени.
 3. **Кластер Data Processing не создавался** — удалять кластер не нужно;
-   вычислительные ячейки DataSphere останавливаются после проверочного
-   сеанса.
+   вычислительные ресурсы DataSphere остановлены после проверочного сеанса
+   (подтверждение — Рис. 13).
 
 ### 6.4. Воспроизведение
 
 ```bash
 pip install -r requirements.txt
-# 1. скачать дампы (17,6 ГиБ + 12,93 ГБ) в data/raw/
+# 0–1. дампы Commons (17,6 ГиБ) и OFF (12,93 ГБ) -> data/raw/; ETL 01–06
 python etl/01_parse_commons_dump.py
 python etl/02_filter_candidates.py
-python etl/03_download_candidates.py
+python etl/03_download_candidates.py --workers 8
 python etl/04_ocr_gate.py
 python etl/06_openfoodfacts.py --any-country --workers 8
 python etl/05_build_parquet.py
-# 2. собрать сплиты и обучить
+# 2. сплиты и обучение финальной модели (119 классов)
 python tools/brands/build_splits_v2.py
 python training/train_cls.py --stage pretrain --epochs 5
 python training/train_cls.py --stage finetune --epochs 12 \
-    --manifest data/curated/splits_v2.parquet
-# 3. метрики и графики
-python training/clip_baseline.py --manifest data/curated/splits_v2.parquet
+    --manifest data/curated/splits_v2_rel.parquet
+# 3. оценка, метрики и графики
+python training/clip_baseline.py --manifest data/curated/splits_v2_rel.parquet
 python tools/brands/build_histories.py
+python tools/cloud/reeval.py
 python analysis/dashboards.py
+python tools/cloud/make_examples_cls.py
 ```
+
+Если датасет распакован из `brand_monitoring_dataset_v2.tar.gz`, используйте
+готовый манифест `splits_v2_rel.parquet` (относительные пути); подробнее —
+`README.md` §7–8.
+
+### 6.5. Подтверждение остановки и удаления ресурсов
+
+- **Кластер Data Processing не создавался** — на странице ресурсов проекта
+  `Yandex Data Processing: 0`, узлов: `0` (удалять нечего, 0 ₽).
+- **Виртуальные машины и вычислительные ресурсы Yandex Cloud:** после
+  проверочного сеанса JupyterLab и вычислительная конфигурация DataSphere
+  остановлены — статус **«Неактивный»**, «Нет активных конфигураций» (Рис. 13);
+  активных ВМ и узлов нет. В каталоге `kalinina-victoria` — только 1 сервисный
+  аккаунт, 1 бакет и VPC-сеть; ВМ, дисков и кластеров нет (Рис. 15).
+- **Проект DataSphere `brand-monitoring`** (ID `bt1duubncebofrd82mab`): после сеанса
+  неактивен; данные и артефакты остаются в бакете (3 750 файлов / 640,24 МБ,
+  0 ₽/мес); хранилище проекта — 2,21 ГБ из 10 ГБ.
+- **Статический ключ** сервисного аккаунта отзывается после сдачи; VPS Beget —
+  внешний сервер вне Yandex Cloud (останавливается/удаляется после сдачи).
+
+![Рис. 13. Проект DataSphere brand-monitoring после остановки: JupyterLab «Неактивный», активных конфигураций и узлов нет; Yandex Data Processing — 0](screenshots/datasphere_stopped.png)
+
+![Рис. 14. Структура бакета bm-kalinina-artifacts в Yandex Object Storage: префиксы curated/, metrics/, models/, reports/, staged/](screenshots/bucket_structure.png)
+
+![Рис. 15. Каталог kalinina-victoria в Yandex Cloud: 1 сервисный аккаунт, 1 бакет bm-kalinina-artifacts, VPC-сеть; виртуальных машин и кластеров нет](screenshots/folder_resources.png)

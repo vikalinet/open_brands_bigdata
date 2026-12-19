@@ -84,7 +84,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 - **Оговорка о развёртывании:** все прогоны выполнены на одном узле (VPS
   Beget, 4 vCPU, 5,8 ГБ RAM), Spark в режиме `local[*]`; кластер Yandex Data
   Processing не запускался — в отчёте это указано явно. Производные слои
-  выгружены в бакет **`bm-kalinina-artifacts`** (3 746 файлов, 639,78 МБ,
+  выгружены в бакет **`bm-kalinina-artifacts`** (3 750 файлов, 640,24 МБ,
   0 ₽/мес в пределах бесплатного 1 ГБ).
 - Big data здесь — стадия ETL: из 151 млн строк в датасет попадает 3 415
   изображений, фильтрация и есть суть работы.
@@ -109,9 +109,9 @@ OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 з
 
 **Хранение:** медальон `raw/ → staged/ → curated/` — локальные зоны
 (gitignored), рабочая копия слоёв. Облачное хранилище — **Yandex Object
-Storage**, бакет **`bm-kalinina-artifacts`**: 3 746 файлов / 639,78 МБ
-(`curated/` 533,4 МБ, `staged/` 56,9 МБ, `models/final/` 33,3 МБ,
-`metrics/` 0,3 МБ, `reports/figures/` 15,9 МБ); сырьё `raw/` в облако не
+Storage**, бакет **`bm-kalinina-artifacts`**: 3 750 файлов / 640,24 МБ
+(`curated/` 533,36 МБ, `staged/` 56,92 МБ, `models/final/` 33,27 МБ,
+`metrics/` 0,35 МБ, `reports/figures/` 16,35 МБ); сырьё `raw/` в облако не
 загружается. Приёмы оптимизации: Parquet + ZSTD, WebP q85, партиционирование
 `first_letter` (27 партиций) и `industry/brand` (17 отраслей / 124 бренда),
 батчи по 500 тыс. строк против small files, явные схемы (`StructType` /
@@ -187,7 +187,8 @@ CLIP zero-shot (0,4707/0,6406), чекпойнт 16,9 МБ работает на
 64 классах (0,547 / 0,597) в отчёт не выносятся как невоспроизводимые.
 
 Метрики и артефакты: `data/metrics/` (JSON/CSV), графики —
-`reports/figures/` (19 PNG, генерируются `analysis/dashboards.py`),
+`reports/figures/` (20 PNG: 13 графиков `analysis/dashboards.py`, схема
+архитектуры, структура каталога, примеры предсказаний и контактные листы),
 чекпойнты — `models/final/` и `models/cls/`. Архивы для сдачи —
 `dist/brand_monitoring_dataset_v2.tar.gz` (~533 МБ) и
 `dist/brand_monitoring_artifacts.tar.gz` (~47 МБ), см.
@@ -226,20 +227,22 @@ python etl/04_ocr_gate.py                  # OCR-гейт + pHash (антиду�
 # 2. Слой Open Food Facts
 python etl/06_openfoodfacts.py --any-country --workers 8
 
-# 3. Консолидация
+# 3. Консолидация и финальные сплиты
 python etl/05_build_parquet.py             # metadata.parquet + splits.parquet
-python tools/brands/build_splits_v2.py     # splits_v2.parquet (улица + OFF)
+python tools/brands/build_splits_v2.py     # splits_v2.parquet + splits_v2_rel.parquet
 
-# 4. Обучение и оценка
+# 4. Обучение и оценка финальной модели (119 классов)
 python training/train_cls.py --stage pretrain --epochs 5
-python training/train_cls.py --stage finetune --min-class-size 3 \
-       --manifest data/curated/splits_v2.parquet
-python training/clip_baseline.py --manifest data/curated/splits_v2.parquet
+python training/train_cls.py --stage finetune --epochs 12 \
+       --manifest data/curated/splits_v2_rel.parquet
+python training/clip_baseline.py --manifest data/curated/splits_v2_rel.parquet
 python training/export_artifacts.py
+python tools/cloud/reeval.py               # метрики и predictions.csv без обучения
 
 # 5. Метрики, графики, отчёт и презентация
 python tools/brands/build_histories.py
 python analysis/dashboards.py
+python tools/cloud/make_examples_cls.py    # примеры предсказаний финальной модели
 python tools/brands/md_to_docx.py reports/report.md reports/report.docx
 python tools/brands/make_presentation.py
 ```
@@ -282,13 +285,23 @@ brand-monitoring/
   репозиторий не входят (рабочие заготовки остались вне сдачи в `notes/`).
 - **Метки уличного слоя частично шумные** (30 clean / 17 mixed / 17 noise из
   64 классов) — зафиксировано в `config/brand_quality.json` и отчёте.
-- **Яндекс Диск** с папкой «Проект_№Группы» — заполнить после загрузки отчёта.
+- **Яндекс Диск:** папка «Калинина_Виктория_Автоматизация_ML» со ссылкой https://disk.yandex.ru/d/PNFBovFv_u_g5Q;
+  внутри отчёт `Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx` (Word/PDF), `presentation.pptx`,
+  `README.md`, `README_ARCHIVE.md` и архивы.
 
 ## 10. Ссылки и затраты
 
-- Код: https://github.com/vikalinet/open_brands_bigdata
-- Отчёт и презентация: `reports/report.docx`, `reports/presentation.pptx`
+- Код (GitHub): https://github.com/vikalinet/open_brands_bigdata
+- Бакет Object Storage:
+  https://console.yandex.cloud/folders/b1gb8escnm3kdgvh0815/storage/buckets/bm-kalinina-artifacts?versionsDisplay=false
+  (3 750 файлов / 640,24 МБ: `curated/`, `staged/`, `models/final/`, `metrics/`, `reports/figures/`)
+- DataSphere (проект `brand-monitoring`, доступ для просмотра):
+  https://datasphere.yandex.cloud/communities/bt1t9eoomes31pn7ntr8/projects/bt1duubncebofrd82mab
+- Яндекс Диск, папка «Калинина_Виктория_Автоматизация_ML»: https://disk.yandex.ru/d/PNFBovFv_u_g5Q
+- Отчёт (в папке Диска — под именем `Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx`): `reports/report.docx`
+- Презентация: `reports/presentation.pptx`
+- README и описание архивов: `README.md`, `reports/README_ARCHIVE.md`
 - Архивы: `dist/brand_monitoring_dataset_v2.tar.gz`,
   `dist/brand_monitoring_artifacts.tar.gz`
 - Затраты: расчёт по тарифам (минимум ≈110–190 ₽) и фактические расходы
-  приведены в `reports/report.md` §6.2.
+  приведены в `reports/report.md` §6.2 (Object Storage 640 МБ — 0 ₽/мес).
