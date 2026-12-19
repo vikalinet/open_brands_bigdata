@@ -281,15 +281,53 @@ def main() -> None:
     acc = correct / max(total, 1)
     print(f"test: {correct}/{total} верно, top-1 = {acc:.3f}")
 
-    # Для ошибок берём самые уверенные — они показательнее случайных
-    bad.sort(key=lambda d: -d["conf"])
+    # Показываем только верифицированные clean-бренды (без шумных меток
+    # вроде фамилии на памятнике/рукописей) и по одному примеру на бренд
+    quality_path = ROOT / "config" / "brand_quality.json"
+    clean_brands: set[str] = set()
+
+    if quality_path.exists():
+        quality = json.loads(quality_path.read_text(encoding="utf-8"))
+        clean_brands = set(quality.get("clean", []))
+
+    def select_examples(pool: list[dict], limit: int = 12) -> list[dict]:
+        if clean_brands:
+            clean_pool = [item for item in pool if item["true"] in clean_brands]
+
+            if clean_pool:
+                pool = clean_pool
+
+        pool = sorted(pool, key=lambda d: -d["conf"])
+        selected: list[dict] = []
+        seen: set[str] = set()
+
+        for item in pool:
+            if item["true"] in seen:
+                continue
+
+            selected.append(item)
+            seen.add(item["true"])
+
+            if len(selected) == limit:
+                break
+
+        if len(selected) < limit:
+            for item in pool:
+                if item not in selected:
+                    selected.append(item)
+
+                    if len(selected) == limit:
+                        break
+
+        return selected
+
     predictions_grid(
-        good[:12],
+        select_examples(good),
         FIG / "predictions_correct.png",
         f"Верные предсказания (top-1 = {acc:.1%} на test)",
     )
     predictions_grid(
-        bad[:12],
+        select_examples(bad),
         FIG / "predictions_wrong.png",
         "Ошибки: модель уверена, но не права — что путается",
     )

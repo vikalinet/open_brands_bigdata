@@ -6,6 +6,7 @@ Usage: python tools/brands/make_presentation.py [out.pptx]
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -22,6 +23,21 @@ DARK = RGBColor(0x2B, 0x2B, 0x2B)
 GREY = RGBColor(0x6E, 0x6E, 0x6E)
 
 W, H = Inches(13.333), Inches(7.5)
+
+
+def _add_runs(paragraph, text, size=15, color=DARK, bold_default=False):
+    """Добавляет текст в параграф, понимая разметку **жирным**."""
+    for part in re.split(r"(\*\*.+?\*\*)", str(text)):
+        if not part:
+            continue
+
+        bold = bold_default or (part.startswith("**") and part.endswith("**"))
+        content = part[2:-2] if part.startswith("**") and part.endswith("**") else part
+        run = paragraph.add_run()
+        run.text = content
+        run.font.size = Pt(size)
+        run.font.bold = bold
+        run.font.color.rgb = color
 
 
 def add_slide(prs, title: str, subtitle: str | None = None):
@@ -56,9 +72,7 @@ def add_bullets(slide, items, left=0.7, top=1.9, width=6.0, size=16):
 
     for i, item in enumerate(items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.text = item
-        p.font.size = Pt(size)
-        p.font.color.rgb = DARK
+        _add_runs(p, item, size=size, color=DARK)
         p.space_after = Pt(10)
 
     return box
@@ -88,18 +102,18 @@ def add_table(slide, header, rows, left=0.7, top=1.9, width=11.9):
 
     for j, val in enumerate(header):
         cell = table.cell(0, j)
-        cell.text = val
-        cell.text_frame.paragraphs[0].font.size = Pt(13)
-        cell.text_frame.paragraphs[0].font.bold = True
-        cell.text_frame.paragraphs[0].font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        cell.text_frame.clear()
+        p = cell.text_frame.paragraphs[0]
+        _add_runs(p, val, size=13, color=RGBColor(0xFF, 0xFF, 0xFF), bold_default=True)
         cell.fill.solid()
         cell.fill.fore_color.rgb = ACCENT
 
     for i, row in enumerate(rows, start=1):
         for j, val in enumerate(row):
             cell = table.cell(i, j)
-            cell.text = str(val)
-            cell.text_frame.paragraphs[0].font.size = Pt(12)
+            cell.text_frame.clear()
+            p = cell.text_frame.paragraphs[0]
+            _add_runs(p, val, size=12, color=DARK)
 
     return shape
 
@@ -110,13 +124,13 @@ def main() -> None:
 
     # 1 — title
     s = prs.slides.add_slide(prs.slide_layouts[6])
-    t = s.shapes.add_textbox(Inches(0.9), Inches(2.4), W - Inches(1.8), Inches(1.6))
+    t = s.shapes.add_textbox(Inches(0.9), Inches(2.25), W - Inches(1.8), Inches(1.6))
     p = t.text_frame.paragraphs[0]
     p.text = "Распознавание брендов\nпо фотографиям на открытых данных"
     p.font.size = Pt(40)
     p.font.bold = True
     p.font.color.rgb = DARK
-    sub = s.shapes.add_textbox(Inches(0.9), Inches(4.3), W - Inches(1.8), Inches(1.2))
+    sub = s.shapes.add_textbox(Inches(0.9), Inches(4.2), W - Inches(1.8), Inches(1.2))
     sp = sub.text_frame.paragraphs[0]
     sp.text = (
         "Автоматизация машинного обучения\n"
@@ -125,8 +139,20 @@ def main() -> None:
     )
     sp.font.size = Pt(18)
     sp.font.color.rgb = GREY
+    stack = s.shapes.add_textbox(
+        Inches(0.9), Inches(5.75), W - Inches(1.8), Inches(0.7)
+    )
+    stp = stack.text_frame.paragraphs[0]
+    _add_runs(
+        stp,
+        "Commons + Open Food Facts · Object Storage · DataSphere · "
+        "Spark 4.0.1 · EfficientNet-B0 · CLIP",
+        size=14,
+        color=GREY,
+        bold_default=False,
+    )
 
-    # 2 — task + funnel
+    # 2 — task + data
     s = add_slide(
         prs,
         "Задача и данные",
@@ -140,32 +166,39 @@ def main() -> None:
     add_bullets(
         s,
         [
-            "Сырьё: Commons SQL-дамп 17,6 ГиБ (151 024 555 строк),",
-            "Open Food Facts 12,93 ГБ (4,95 млн записей)",
-            "Фильтр по каталогу 459 брендов → 304 288 кандидатов",
-            "OCR-гейт отсеял мусор: 24 569 → 2 122 фото",
-            "Итог: 3 415 фото, 124 класса, 850 коммерчески пригодных",
+            "**Два домена:** улица (вывески, логотипы) и полка (упаковки)",
+            "**Commons:** **17,6 ГиБ / 151 024 555** строк; "
+            "**OFF:** **12,93 ГБ / 4,95 млн** записей",
+            "**Каталог:** 459 брендов → **304 288** кандидатов → "
+            "OCR-гейт **2 122 фото**",
+            "**Итог:** **3 415 фото**, **124 класса**, **850** коммерчески "
+            "пригодных (CC0/PD/CC BY)",
+            "**Особенности:** long-tail (**48** брендов с 1–2 фото); "
+            "метки **30 clean / 17 mixed / 17 noise**",
         ],
-        size=15,
+        width=5.7,
+        size=14,
     )
 
     # 3 — architecture
     s = add_slide(
         prs,
         "Архитектура и сервисы",
-        "Spark local[*] на 4 ядрах · Parquet + ZSTD · OCR-гейт",
+        "Spark 4.0.1 local[*] · Parquet + ZSTD · RapidOCR/ImageHash · "
+        "Object Storage · DataSphere",
     )
     add_bullets(
         s,
         [
-            "01 Парсинг SQL → Parquet: 64,2 мин, 39 183 строк/с",
-            "02 Канонизация бренда: pandas + Aho-Corasick",
-            "03 Скачивание через Commons API, 3 волны",
-            "04 RapidOCR + pHash: 2 122 фото / 124 бренда",
-            "05 Консолидация: партиции industry/brand",
-            "06 OFF: Spark, rlike + when(), 2 820 записей",
-            "ML: EfficientNet-B0 (pretrain → finetune 119) + CLIP zero-shot",
-            "Сервисы: Object Storage, DataSphere, GitHub, Commons API, OFF",
+            "**01** Парсинг SQL → Parquet: **64,2 мин**, **39 183 строк/с**",
+            "**02** Канонизация бренда: **pandas + Aho-Corasick**",
+            "**03** Скачивание через **Commons API**, **3 волны**",
+            "**04** **RapidOCR + pHash**: **2 122 фото / 124 бренда**",
+            "**05** Консолидация: партиции **industry/brand**",
+            "**06** **OFF:** Spark **rlike + when()**, **2 820 записей**",
+            "**ML:** **EfficientNet-B0** (pretrain → finetune **119** классов) "
+            "+ **CLIP** zero-shot",
+            "**Сервисы:** Object Storage, DataSphere, GitHub, Commons API, OFF",
         ],
         width=5.6,
         size=13,
@@ -173,20 +206,39 @@ def main() -> None:
     add_image(s, "candidates_per_brand.png", 6.6, 2.0, 6.0)
 
     # 4 — processing criteria
-    s = add_slide(prs, "Обработка данных")
+    s = add_slide(
+        prs,
+        "Обработка данных",
+        "6 пунктов критерия: форматы, схемы, сжатие, партиционирование, "
+        "кеширование, DAG",
+    )
     add_table(
         s,
         ["Пункт", "Как реализовано"],
         [
-            ["Тип файлов", "SQL→Parquet, JPEG→WebP q85 (1,2 ГБ → 479 МБ)"],
-            ["Схема", "явные StructType/pa.schema (01/02/06), партиции 05"],
-            ["Сжатие", "префильтр + ZSTD: 17,6 ГиБ → 41 МБ (1,93 млн)"],
-            ["Партиционирование", "first_letter (27) → industry/brand (124)"],
-            ["Кеширование", ".cache() в 05/06, Catalyst без UDF"],
-            ["DAG", "pipeline_dag.md + run_street_pipeline.py"],
+            ["**Тип файлов**", "SQL→Parquet, JPEG→WebP q85 (**1,2 ГБ → 479 МБ**)"],
+            ["**Схема**", "явные **StructType/pa.schema** (01/02/06), партиции 05"],
+            ["**Сжатие**", "префильтр + **ZSTD**: **17,6 ГиБ → 41 МБ** (1,93 млн)"],
+            [
+                "**Партиционирование**",
+                "**first_letter (27)** → **industry/brand (124)**",
+            ],
+            ["**Кеширование**", "**.cache() в 05/06**, Catalyst без UDF"],
+            ["**DAG**", "**pipeline_dag.md** + Mermaid + run_street_pipeline.py"],
         ],
-        top=2.0,
+        top=2.05,
         width=11.9,
+    )
+    add_bullets(
+        s,
+        [
+            "**Spark 4.0.1 local[*]** · Parquet+ZSTD · Hive-партиции · "
+            "**DAG:** 01→02→03→04→05, 06→05, splits→pretrain→finetune / CLIP"
+        ],
+        left=0.7,
+        top=5.35,
+        width=11.9,
+        size=12,
     )
 
     # 5 — storage
@@ -196,14 +248,19 @@ def main() -> None:
     add_bullets(
         s,
         [
-            "Бинарные объекты (JPEG) читаются моделью напрямую",
-            "Медальон: raw → staged → curated",
-            "Parquet+ZSTD для метаданных, WebP для изображений",
-            "Small files: батчинг 500 тыс. строк на партицию",
-            "Переключение BM_STORAGE=local|s3 без правки кода",
+            "**Бакет bm-kalinina-artifacts:** **3 750 файлов / 640,24 МБ**, "
+            "**0 ₽/мес**",
+            "**Медальон:** raw → staged → curated; сырьё (~30 ГБ) в облако "
+            "не грузится",
+            "**Форматы:** Parquet+ZSTD (метаданные), **WebP q85** "
+            "(**1,2 ГБ → 479 МБ**)",
+            "**Партиции:** first_letter (**27**) → industry/brand (**17 / 124**)",
+            "**Small files:** батчи по **500 тыс.** строк",
+            "**Выбор:** S3 читает бинарные объекты напрямую, дешевле СУБД; "
+            "20 PNG в figures/",
         ],
         width=5.9,
-        size=15,
+        size=13,
     )
     add_image(s, "license_pie.png", 6.9, 1.9, 5.6)
 
@@ -221,11 +278,32 @@ def main() -> None:
             ["CLIP zero-shot", 85, "0,4707", "0,6406", "—"],
             ["Уличные, ≥3 фото", 64, "0,5433", "0,7233", "0,3436"],
             ["Уличные, все", 113, "0,5080", "0,6656", "0,3059"],
-            ["+ Open Food Facts", 119, "0,5156", "0,6680", "0,4041"],
+            [
+                "**+ Open Food Facts**",
+                "**119**",
+                "**0,5156**",
+                "**0,6680**",
+                "**0,4041**",
+            ],
             ["38 верифиц. брендов", 38, "0,5973", "0,7651", "0,3128"],
         ],
         top=1.9,
         width=7.0,
+    )
+    add_bullets(
+        s,
+        [
+            "**Работоспособность:** top-1 **0,5156** против **0,0084** "
+            "случайного (≈**61×**); top-5 **0,6680** (≈**16×**)",
+            "**Вклад OFF:** **+0,8** п.п. top-1 и **+9,8** п.п. macro-F1 "
+            "(именно редкие классы)",
+            "**Время:** pretrain **905 с** + finetune **2 384 с** на CPU (4 vCPU); "
+            "чекпойнт **16,9 МБ**",
+        ],
+        left=0.7,
+        top=4.65,
+        width=7.0,
+        size=12,
     )
     add_image(s, "experiments_comparison.png", 7.9, 1.7, 5.0)
 
@@ -234,21 +312,22 @@ def main() -> None:
     add_bullets(
         s,
         [
-            "Бизнес: автобренд-мониторинг улицы и полки вместо ручного аудита",
-            "Лицензии: 850 коммерчески пригодных фото (CC0/PD/CC BY), "
+            "**Бизнес:** автобренд-мониторинг улицы и полки вместо ручного аудита",
+            "**Лицензии:** **850** коммерчески пригодных фото (CC0/PD/CC BY), "
             "атрибуция сохранена",
-            "Исследование: OFF дал +0,8 п.п. top-1 и +9,8 п.п. macro-F1 "
+            "**Исследование:** OFF дал **+0,8 п.п. top-1** и **+9,8 п.п. macro-F1** "
             "(редкие классы)",
-            "EfficientNet-B0 @224px, 119 классов: top-1 0,5156 · top-5 0,6680 "
-            "· macro-F1 0,4041",
-            "На 38 верифицированных брендах (30 чистых + 8 OFF): "
-            "top-1 0,5973 · top-5 0,7651",
-            "Ограничения: шумные метки (30 clean / 17 mixed / 17 noise), "
+            "**Модель:** EfficientNet-B0 @224px, **119** классов: top-1 **0,5156** · "
+            "top-5 **0,6680** · macro-F1 **0,4041**",
+            "**Чистые бренды:** **38** верифицированных (30 чистых + 8 OFF): "
+            "top-1 **0,5973** · top-5 **0,7651**",
+            "**Ограничения:** шумные метки (30 clean / 17 mixed / 17 noise), "
             "1 узел Spark local[*]",
-            "YOLO и синтетика — вне объёма; 0,5967 (64 кл.) не воспроизвёлся "
+            "**Вне объёма:** YOLO и синтетика; 0,5967 (64 кл.) не воспроизвёлся "
             "(0,5433)",
         ],
-        size=14,
+        width=11.9,
+        size=15,
     )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
