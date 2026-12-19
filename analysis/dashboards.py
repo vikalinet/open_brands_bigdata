@@ -380,7 +380,7 @@ def fig_architecture():
 
     box(2, top_y, 14, top_h, "Commons SQL-дамп\n17,6 ГиБ\n151 млн строк", src)
     box(19, top_y, 15, top_h, "01 Парсинг\nAho-Corasick\n1,93 млн · 41 МБ", etl)
-    box(37, top_y, 14, top_h, "02 Канонизация\nSpark: rlike +\nwhen() · 304 288", etl)
+    box(37, top_y, 14, top_h, "02 Канонизация\npandas +\nAho-Corasick · 304 288", etl)
     box(54, top_y, 14, top_h, "03 Скачивание\nCommons API\n3 волны · 24 569", etl)
     box(
         71,

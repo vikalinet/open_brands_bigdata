@@ -11,7 +11,7 @@ flowchart TD
     A2[(Логотипы Wikidata P154\n110 файлов, strict)] --> PRE
 
     subgraph ETL[ETL: локально / VPS, Spark local[*]]
-        S01[01_parse_commons_dump.py\nPython-поток + Aho-Corasick префильтр\n1 932 501 кандидат → 41 МБ Parquet+ZSTD] --> S02[02_filter_candidates.py\nSpark: rlike + каскад when()\n304 288 кандидатов, 223 бренда]
+        S01[01_parse_commons_dump.py\nPython-поток + Aho-Corasick префильтр\n1 932 501 кандидат → 41 МБ Parquet+ZSTD] --> S02[02_filter_candidates.py\npandas + Aho-Corasick\n304 288 кандидатов, 223 бренда]
         S02 --> S03[03_download_candidates.py\nCommons API: лицензии + скачивание,\n3 волны → 24 569 JPEG]
         S03 --> S04[04_ocr_gate.py\nRapidOCR + pHash-кластеры\n2 122 фото / 124 бренда]
         S06[06_openfoodfacts.py\nSpark: страны + каталог, партиции brand\n2 820 записей] --> S05
@@ -40,7 +40,7 @@ flowchart TD
 |---|---|---|---|---|
 | 00 | probe OFF | `raw/openfoodfacts/*.jsonl.gz` | отчёт об инспекции | Python/RapidOCR |
 | 01 | parse dump | `raw/commons_dump/*.sql.gz` | `staged/dump_parsed` (27 партиций `first_letter`, 1 932 501 кандидат) | Python-поток, pyarrow, Aho-Corasick |
-| 02 | filter | `staged/dump_parsed` + `config/brands_catalog.csv` | `staged/candidates_meta` (304 288 кандидатов, 223 бренда) | Spark, `rlike` + каскад `when()` |
+| 02 | filter | `staged/dump_parsed` + `config/brands_catalog.csv` | `staged/candidates_meta` (304 288 кандидатов, 223 бренда) | Python/pandas, Aho-Corasick + regex |
 | 03 | download | `staged/candidates_meta` | `raw/candidates/` + `staged/candidates_meta_enriched.parquet` | Commons API, ThreadPool |
 | 04 | ocr gate | `raw/candidates/` + enriched-манифест | `curated/images/*.webp`, `curated/splits.parquet` | RapidOCR, pHash, ThreadPool |
 | 05 | build | `curated/splits.parquet` | `curated/metadata.parquet` (партиции `industry/brand`) | Spark (+ pandas-fallback) |

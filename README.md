@@ -72,11 +72,15 @@ Open Food Facts) проверен отдельно: добавление пол�
 ## 4. Обоснование big data и Spark
 
 - 151 млн строк Commons и 4,95 млн записей OFF (31,8 ГБ сжатых дампов) не
-  помещаются в память одного процесса и требуют распределённой обработки.
-- Apache Spark выбран за нативные Parquet/партиционирование, `when()`-каскад
-  вместо UDF (оптимизатор Catalyst не отключается), `local[*]` → кластер без
-  смены кода. Наивный `crossJoin` 151 млн × 459 невыполним — в `etl/02`
-  один `rlike` + каскад `when()` с приоритетом длинных правил.
+  помещаются в память одного процесса — нужна обработка вне памяти
+  (потоковая и параллельная); отсюда Spark, в прогоне `local[*]`.
+- Apache Spark выбран за нативные Parquet/партиционирование и работу с
+  12,93 ГБ OFF JSONL (`etl/06`: фильтр стран через `rlike`, канонизация
+  бренда каскадом `when()` с приоритетом длинных правил — без UDF, поэтому
+  Catalyst не отключается); `etl/05` пишет curated в Parquet+ZSTD.
+- Наивный `crossJoin` 151 млн × 459 невыполним. Для 1,93 млн кандидатов
+  Commons стадия `etl/02` выполнена на **pandas + Aho-Corasick**: Spark-каскад
+  из ~900 правил не компилируется Janino, а один проход по именам быстрее.
 - **Оговорка о развёртывании:** все прогоны выполнены на одном узле (VPS
   Beget, 4 vCPU, 5,8 ГБ RAM), Spark в режиме `local[*]`; кластер Yandex Data
   Processing не запускался — в отчёте это указано явно. Производные слои
@@ -93,7 +97,7 @@ Open Food Facts) проверен отдельно: добавление пол�
 
 ```
 Commons SQL-дамп 17,6 ГиБ ──01 Python-поток──> Parquet+ZSTD 41 МБ (1,93 млн кандидатов)
-        ──02 Spark: канонизация бренда──> 304 288 кандидатов, 223 бренда
+        ──02 pandas + Aho-Corasick: канонизация──> 304 288 кандидатов, 223 бренда
         ──03 Commons API: скачивание (3 волны)──> 24 569 JPEG
         ──04 RapidOCR + pHash-сплиты──> 2 122 фото, 124 бренда
 OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 записей / packshots
@@ -113,10 +117,23 @@ Storage**, бакет **`bm-kalinina-artifacts`**: 3 746 файлов / 639,78 �
 батчи по 500 тыс. строк против small files, явные схемы (`StructType` /
 `pa.schema`). Загрузка производных слоёв — `tools/cloud/upload_artifacts.py`.
 
+### Обработка данных (шесть пунктов)
+
+| Пункт | Реализация |
+|---|---|
+| Изменение типа файлов | SQL-дамп → Parquet+ZSTD (17,6 ГиБ / 151 млн строк → 41 МБ / 1,93 млн кандидатов); JPEG → WebP q85 (1,2 ГБ → 479 МБ); OFF JSONL → Parquet |
+| Определение схемы | явные `StructType`/`pa.schema` (01, 02, 06) и Hive-партиции (05); реальный `printSchema()` — в отчёте §3.2 |
+| Сжатие | Parquet+ZSTD, WebP q85, отбор OFF; батчи по 500 тыс. строк |
+| Партиционирование | `first_letter` (27 партиций) → `industry/brand` (17 отраслей / 124 бренда, 124 файла) |
+| Кеширование | `.cache()` в `etl/05` и `etl/06`; один проход Aho-Corasick в `etl/02`; `when()` без UDF сохраняет Catalyst |
+| DAG | `dag/pipeline_dag.md` + `reports/figures/architecture.png`: 01→02→03→04→05, 06→05, 05→splits→pretrain→finetune/CLIP |
+
+Подробные таблицы «до/после», `printSchema()` и схема стадий — в `reports/report.md` §3.
+
 ## 6. Результаты обучения
 
 Обучение на CPU (VPS, 4 vCPU): pretrain 905 с (5 эпох), finetune 2 384 с
-(22 эпохи). Архитектура — **EfficientNet-B0 @224px** (ConvNeXt-tiny в
+(12 эпох). Архитектура — **EfficientNet-B0 @224px** (ConvNeXt-tiny в
 используемой версии timm не обучался, проверено на синтетике; val/test
 переведены на детерминированные Resize+CenterCrop).
 
@@ -181,7 +198,7 @@ python etl/02_filter_candidates.py         # канонизация брендо
 python etl/03_download_candidates.py --workers 8
 python etl/03_download_candidates.py --rate-file data/metrics/ocr_rate.json \
        --target-per-brand 120              # адаптивный добор (волна 2; опционально)
-python etl/04_ocr_gate.py                  # OCR-гейт + pHash + лица -> 2 122 фото
+python etl/04_ocr_gate.py                  # OCR-гейт + pHash (антидубли) -> 2 122 фото
 
 # 2. Слой Open Food Facts
 python etl/06_openfoodfacts.py --any-country --workers 8
