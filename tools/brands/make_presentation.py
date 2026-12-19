@@ -12,6 +12,8 @@ from pathlib import Path
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -118,6 +120,42 @@ def add_table(slide, header, rows, left=0.7, top=1.9, width=11.9):
     return shape
 
 
+def add_cards(slide, cards, left=0.7, top=2.1, width=11.9, height=4.55):
+    """Сетка 3×2 цветных карточек: (заголовок, текст, цвет заливки)."""
+    cols, rows = 3, 2
+    gap_x, gap_y = 0.28, 0.28
+    cw = (width - gap_x * (cols - 1)) / cols
+    ch = (height - gap_y * (rows - 1)) / rows
+
+    for i, (title, body, color) in enumerate(cards):
+        r, c = divmod(i, cols)
+        x = left + c * (cw + gap_x)
+        y = top + r * (ch + gap_y)
+        shape = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE,
+            Inches(x),
+            Inches(y),
+            Inches(cw),
+            Inches(ch),
+        )
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = color
+        shape.line.color.rgb = GREY
+        shape.line.width = Pt(1)
+        tf = shape.text_frame
+        tf.word_wrap = True
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        tf.margin_left = Inches(0.18)
+        tf.margin_right = Inches(0.14)
+        tf.margin_top = Inches(0.08)
+        tf.margin_bottom = Inches(0.08)
+        p0 = tf.paragraphs[0]
+        _add_runs(p0, title, size=15, color=DARK, bold_default=True)
+        p0.space_after = Pt(6)
+        p1 = tf.add_paragraph()
+        _add_runs(p1, body, size=12.5, color=DARK)
+
+
 def main() -> None:
     prs = Presentation()
     prs.slide_width, prs.slide_height = W, H
@@ -208,25 +246,42 @@ def main() -> None:
     s = add_slide(
         prs,
         "Обработка данных",
-        "6 пунктов критерия: форматы, схемы, сжатие, партиционирование, "
-        "кеширование, DAG",
+        "6 пунктов критерия: от форматов файлов до DAG",
     )
-    add_table(
+    add_cards(
         s,
-        ["Пункт", "Как реализовано"],
         [
-            ["**Тип файлов**", "SQL→Parquet · JPEG→WebP q85 · OFF→Parquet"],
-            ["**Схема**", "явные **StructType/pa.schema** + Hive-партиции"],
-            ["**Сжатие**", "**ZSTD**: 17,6 ГиБ → 41 МБ · WebP: 1,2 ГБ → 479 МБ"],
-            [
-                "**Партиционирование**",
-                "**first_letter (27)** → **industry/brand (17 / 124)**",
-            ],
-            ["**Кеширование**", "**.cache() в Spark 05/06** · Catalyst без UDF"],
-            ["**DAG**", "**pipeline_dag.md** + PNG-схема (слайд 3)"],
+            (
+                "1 · Типы файлов",
+                "SQL → Parquet\nJPEG → WebP q85\nOFF JSONL → Parquet",
+                RGBColor(0xFD, 0xE9, 0xE9),
+            ),
+            (
+                "2 · Схема",
+                "явные StructType / pa.schema\nHive-партиции (05)",
+                RGBColor(0xE8, 0xF0, 0xFE),
+            ),
+            (
+                "3 · Сжатие",
+                "ZSTD: 17,6 ГиБ → 41 МБ\nWebP: 1,2 ГБ → 479 МБ",
+                RGBColor(0xE6, 0xF4, 0xEA),
+            ),
+            (
+                "4 · Партиционирование",
+                "first_letter (27)\n→ industry/brand (17 / 124)",
+                RGBColor(0xFF, 0xF4, 0xE5),
+            ),
+            (
+                "5 · Кеширование",
+                ".cache() в Spark 05/06\nCatalyst без UDF",
+                RGBColor(0xF3, 0xE8, 0xFF),
+            ),
+            (
+                "6 · DAG",
+                "Mermaid + PNG-схема (слайд 3)\nrunner 01→02",
+                RGBColor(0xE8, 0xF7, 0xFA),
+            ),
         ],
-        top=2.25,
-        width=11.9,
     )
 
     # 5 — storage
@@ -242,13 +297,18 @@ def main() -> None:
             "не грузится",
             "**Форматы и партиции:** Parquet+ZSTD, **WebP q85**; "
             "**first_letter (27)** → **industry/brand (17 / 124)**",
-            "**Облако:** **≈11 ₽** за сеанс (CPU c1.4), **ресурсы остановлены** — "
-            "JupyterLab «Неактивный», ВМ и кластеров нет",
         ],
-        width=5.9,
-        size=14,
+        width=5.8,
+        size=15,
     )
-    add_image(s, "license_pie.png", 6.9, 1.9, 5.6)
+    add_image(s, "reports/screenshots/bucket_structure.png", 6.1, 2.05, 6.7)
+    cap = s.shapes.add_textbox(Inches(6.1), Inches(4.75), Inches(6.7), Inches(0.4))
+    _add_runs(
+        cap.text_frame.paragraphs[0],
+        "Бакет bm-kalinina-artifacts: curated / staged / models / metrics / reports",
+        size=11,
+        color=GREY,
+    )
 
     # 6 — results
     s = add_slide(
@@ -299,14 +359,24 @@ def main() -> None:
             "**Бизнес:** автобренд-мониторинг улицы и полки на открытых данных "
             "вместо ручного аудита; **850** фото коммерчески пригодны "
             "(CC0/PD/CC BY)",
-            "**Исследование:** второй домен Open Food Facts заметно улучшил "
-            "качество на редких брендах (рост macro-F1)",
+            "**Исследование:** второй домен Open Food Facts: "
+            "**+9,8 п.п. macro-F1** на редких брендах",
             "**Ограничения:** шумные метки и long-tail; для production — больше "
             "данных на класс, чистка меток и детекция логотипа",
             "**Вне объёма:** YOLO и синтетика",
         ],
         width=11.9,
-        size=16,
+        size=15,
+    )
+    footer = s.shapes.add_textbox(
+        Inches(0.7), Inches(6.45), W - Inches(1.4), Inches(0.55)
+    )
+    _add_runs(
+        footer.text_frame.paragraphs[0],
+        "**Облако:** ≈11 ₽ за сеанс (CPU c1.4), ресурсы остановлены · "
+        "бакет 640 МБ — **0 ₽/мес**",
+        size=13,
+        color=GREY,
     )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
