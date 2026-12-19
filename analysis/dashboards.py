@@ -415,11 +415,11 @@ def fig_architecture():
         top_y,
         15,
         top_h,
-        "04 OCR-гейт\nRapidOCR + pHash\n2 122 фото / 124 бренда",
+        "04 OCR-гейт\nRapidOCR + pHash\n2 122 записи / 124 бренда",
         etl,
     )
     box(89, top_y, 15, top_h, "05 Консолидация\nParquet + ZSTD\nmetadata.parquet", cur)
-    box(107, top_y, 15, top_h, "curated/\n3 415 фото\n124 класса", cur)
+    box(107, top_y, 15, top_h, "curated/\n3 415 записей\n124 бренда", cur)
     for x1, x2 in ((16, 19), (34, 37), (51, 54), (68, 71), (86, 89), (104, 107)):
         arrow(x1, top_y + top_h / 2, x2, top_y + top_h / 2)
 
@@ -455,6 +455,241 @@ def fig_architecture():
     plt.close()
 
 
+def fig_pipeline_dag():
+    """DAG пайплайна: стадии ETL, обучение, оценка и выгрузка артефактов."""
+    fig, ax = plt.subplots(figsize=(16, 9))
+    ax.set_xlim(0, 160)
+    ax.set_ylim(0, 92)
+    ax.axis("off")
+
+    def box(x, y, w, h, text, color="#eef2f7", fs=8):
+        patch = FancyBboxPatch(
+            (x, y),
+            w,
+            h,
+            boxstyle="round,pad=0.25,rounding_size=1.0",
+            linewidth=1.1,
+            edgecolor="#4c566a",
+            facecolor=color,
+        )
+        ax.add_patch(patch)
+        ax.text(
+            x + w / 2,
+            y + h / 2,
+            text,
+            ha="center",
+            va="center",
+            fontsize=fs,
+        )
+
+    def arrow(x1, y1, x2, y2):
+        ax.annotate(
+            "",
+            xy=(x2, y2),
+            xytext=(x1, y1),
+            arrowprops=dict(
+                arrowstyle="->",
+                color="#4c566a",
+                lw=1.3,
+                shrinkA=2,
+                shrinkB=2,
+            ),
+        )
+
+    def poly_arrow(points):
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        ax.plot(xs[:-1], ys[:-1], color="#4c566a", lw=1.3)
+        arrow(xs[-2], ys[-2], xs[-1], ys[-1])
+
+    ax.text(
+        80,
+        90,
+        "DAG пайплайна brand-monitoring: стадии, зависимости и артефакты",
+        ha="center",
+        fontsize=14,
+        fontweight="bold",
+    )
+    ax.text(
+        80,
+        86.5,
+        "Spark 4.0.1 local[*] · 01→02→03→04→05, 06→05 · "
+        "splits → pretrain → finetune / CLIP → metrics → S3 → DataSphere",
+        ha="center",
+        fontsize=8.5,
+        color="#555555",
+    )
+
+    src = "#fdf0d5"
+    etl = "#dceaf7"
+    cur = "#d8f3dc"
+    ml = "#f3e8ff"
+    out = "#ffe5e5"
+
+    # Верхний ряд: уличный слой Commons
+    box(1, 68, 17, 12, "Commons SQL-дамп\n17,6 ГиБ · 151 024 555 строк", src)
+    box(
+        21,
+        68,
+        16,
+        12,
+        "01 Парсинг\nPython + PyArrow\nAho-Corasick · 1,93 млн\n41 МБ Parquet+ZSTD",
+        etl,
+        fs=7.5,
+    )
+    box(
+        40,
+        68,
+        17,
+        12,
+        "02 Канонизация\npandas + Aho-Corasick\n304 288 · 223 бренда",
+        etl,
+        fs=7.5,
+    )
+    box(60, 68, 16, 12, "03 Скачивание\nCommons API · 3 волны\n24 569 JPEG", etl)
+    box(
+        79,
+        68,
+        20,
+        12,
+        "04 OCR-гейт + pHash\nRapidOCR · 2 122 записи\n2 118 WebP / 124 бренда",
+        etl,
+        fs=7.5,
+    )
+    box(
+        103,
+        68,
+        26,
+        12,
+        "05 Консолидация (Spark)\nParquet+ZSTD · metadata+splits\n"
+        "partition industry/brand",
+        etl,
+        fs=7.5,
+    )
+
+    for x1, x2 in [(18, 21), (37, 40), (57, 60), (76, 79)]:
+        arrow(x1, 74, x2, 74)
+
+    # Средний ряд: Open Food Facts
+    box(1, 46, 17, 11, "Open Food Facts\n12,93 ГБ · 4,95 млн записей", src)
+    box(
+        21,
+        46,
+        30,
+        11,
+        "06 OFF (Spark 4.0.1)\nrlike + when() без UDF\n2 820 записей · партиции brand",
+        etl,
+        fs=7.5,
+    )
+    arrow(18, 51.5, 21, 51.5)
+    arrow(51, 51.5, 103, 68)
+
+    # Сплиты и ML-стадии
+    box(
+        54,
+        26,
+        24,
+        11,
+        "splits_v2_rel.parquet\n3 415 записей · 124 бренда\n"
+        "3 411 файлов (2 118 WebP + 1 293 JPEG)",
+        cur,
+        fs=7.2,
+    )
+    arrow(116, 68, 78, 37)
+    arrow(84, 46, 72, 37)
+
+    box(
+        82,
+        26,
+        17,
+        11,
+        "pretrain\nproduct/logo · 5 эпох\nEfficientNet-B0 @224",
+        ml,
+        fs=7.2,
+    )
+    box(
+        103,
+        26,
+        18,
+        11,
+        "finetune\n119 классов · 12 эпох\nEfficientNet-B0 @224",
+        ml,
+        fs=7.2,
+    )
+    box(
+        125,
+        26,
+        24,
+        11,
+        "metrics/ + figures/\nconfusion · histories.json\npredictions.csv · 20 PNG",
+        out,
+        fs=7.2,
+    )
+    arrow(78, 31.5, 82, 31.5)
+    arrow(99, 31.5, 103, 31.5)
+    arrow(121, 31.5, 125, 31.5)
+
+    box(
+        54,
+        7,
+        24,
+        11,
+        "CLIP ViT-B-32 zero-shot\n85 классов · 512 фото\nopen_clip · baseline",
+        ml,
+        fs=7.2,
+    )
+    arrow(66, 26, 66, 18)
+    poly_arrow([(66, 7), (66, 3.8), (145, 3.8), (145, 26)])
+
+    box(
+        105,
+        46,
+        24,
+        11,
+        "report.docx\npresentation.pptx\nдашборды",
+        out,
+        fs=7.2,
+    )
+    box(
+        82,
+        7,
+        19,
+        11,
+        "DataSphere\nноутбуки 01 / 02 / 04\nчтение S3 · Spark · оценка",
+        out,
+        fs=7.2,
+    )
+    box(
+        105,
+        7,
+        24,
+        11,
+        "S3: bm-kalinina-artifacts\ncurated · staged · models\n"
+        "metrics · reports/figures",
+        out,
+        fs=7.2,
+    )
+    arrow(132, 37, 124, 46)
+    arrow(130, 26, 125, 18)
+    arrow(105, 12.5, 101, 12.5)
+
+    ax.text(
+        80,
+        2.2,
+        "Один узел вычислений (VPS, 4 vCPU), Spark 4.0.1 local[*] · "
+        "Managed Airflow не разворачивался: стадии запускаются скриптами",
+        ha="center",
+        fontsize=8,
+        style="italic",
+        color="#4a4a4a",
+    )
+
+    plt.tight_layout()
+    Path("dag").mkdir(exist_ok=True)
+    plt.savefig(Path("dag") / "pipeline_dag.png", dpi=150)
+    plt.close()
+
+
 FIGURES = [
     fig_architecture,
     fig_candidates_per_brand,
@@ -469,6 +704,7 @@ FIGURES = [
     fig_etl_funnel,
     fig_license_by_industry,
     fig_experiments_comparison,
+    fig_pipeline_dag,
 ]
 
 

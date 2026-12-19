@@ -22,11 +22,16 @@ curated/
 ```
 
 Датасет слоя curated: улица (Wikimedia Commons) + полка (Open Food Facts).
-124 класса, 3415 фото. Сплиты: train 2394 / val 505 / test 516.
+**124 бренда**, 3 415 записей (уникальных файлов 3 411: 2 118 WebP + 1 293 JPEG;
+4 лишние записи — 3 повтора Frisco и пара Makro/MAKRO с совпавшим регистром).
+В train 119 брендов → 119 классов модели; тест 516 записей, после фильтра
+`label_map` оценено 512, в тесте встречаются 88 классов из 119.
+Сплиты: train 2394 / val 505 / test 516.
 
 **Используйте `splits_v2_rel.parquet`**, а не `splits_v2.parquet`:
 в нём пути относительные (`images/<industry>/<brand>/<name>.webp`,
-`off_images/<brand>/<code>.jpg`) и проверено, что все 3415 файлов существуют.
+`off_images/<brand>/<code>.jpg`), все пути разрешаются в существующие файлы
+(3 411 уникальных файлов на 3 415 записей).
 Исходный `splits_v2.parquet` ссылался на абсолютные пути VPS
 (`/root/bm/...`) и вне сервера не работал.
 
@@ -48,6 +53,7 @@ metrics/       cls_finetune_v2_off.json, histories.json, dataset_stats.csv,
 figures/       20 PNG: структура каталога, архитектура, воронка, кривые,
                confusion matrix, лицензии, примеры предсказаний
 notebooks/executed/ (01, 02, 04 — исполненные копии с выводами)
+dag/pipeline_dag.png (DAG-схема пайплайна)
 README.md, report.md / report.docx (в папке Яндекс Диска —
 «Калинина Виктория — Итоговый проект по автоматизации ML-пайплайна на больших данных.docx»), presentation.pptx,
 screenshots/ (3 скриншота: остановка DataSphere, структура бакета, каталог)

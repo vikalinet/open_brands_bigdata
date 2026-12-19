@@ -1,6 +1,9 @@
 # DAG пайплайна (критерий «представление DAG»)
 
 Схема отражает **фактически выполненный** пайплайн проекта `brand-monitoring`.
+Графическая версия: `pipeline_dag.png`.
+
+![DAG пайплайна brand-monitoring](pipeline_dag.png)
 
 ## Диаграмма
 
@@ -13,12 +16,12 @@ flowchart TD
     subgraph ETL[ETL: локально / VPS, Spark local[*]]
         S01[01_parse_commons_dump.py\nPython-поток + Aho-Corasick префильтр\n1 932 501 кандидат → 41 МБ Parquet+ZSTD] --> S02[02_filter_candidates.py\npandas + Aho-Corasick\n304 288 кандидатов, 223 бренда]
         S02 --> S03[03_download_candidates.py\nCommons API: лицензии + скачивание,\n3 волны → 24 569 JPEG]
-        S03 --> S04[04_ocr_gate.py\nRapidOCR + pHash-кластеры\n2 122 фото / 124 бренда]
+        S03 --> S04[04_ocr_gate.py\nRapidOCR + pHash-кластеры\n2 122 записи / 124 бренда]
         S06[06_openfoodfacts.py\nSpark: страны + каталог, партиции brand\n2 820 записей] --> S05
         S04 --> S05[05_build_parquet.py\nParquet+ZSTD, partition industry/brand\nmetadata.parquet + splits.parquet]
     end
 
-    S05 --> SPL[build_splits_v2.py\n3 415 фото / 124 класса\nsplits_v2.parquet + splits_v2_rel.parquet]
+    S05 --> SPL[build_splits_v2.py\n3 415 записей / 124 бренда\nsplits_v2.parquet + splits_v2_rel.parquet]
     S06 --> SPL
     SPL --> PRE[pretrain: product/logo\nEfficientNet-B0 @224px]
     PRE --> FT[finetune: 119 классов\nEfficientNet-B0 @224px]
