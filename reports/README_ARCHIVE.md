@@ -1,7 +1,8 @@
 # brand-monitoring — пакет для сдачи
 
 Проект: распознавание брендов по фотографиям на открытых данных.
-Big Data, декабрь 2026. Автор: Фамилия Имя.
+Автоматизация машинного обучения · Итоговый проект по автоматизации ML-пайплайна
+на больших данных. Декабрь 2026. Автор: Калинина Виктория.
 
 ## Что в архивах
 
@@ -40,7 +41,7 @@ models/
   classes_119.json                      порядок классов для softmax
 metrics/       cls_finetune_v2_off.json, histories.json, dataset_stats.csv,
                pipeline_funnel.json, summary_results.json и др.
-figures/       18 PNG: воронка, кривые, confusion matrix, лицензии
+figures/       19 PNG: архитектура, воронка, кривые, confusion matrix, лицензии
 report.md / report.docx / presentation.pptx
 ```
 

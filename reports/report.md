@@ -1,6 +1,6 @@
 # Распознавание брендов по фотографиям на открытых данных
 
-**Big Data, зачётный проект** · Фамилия Имя · декабрь 2026
+**Автоматизация машинного обучения · Итоговый проект по автоматизации ML-пайплайна на больших данных · Калинина Виктория · декабрь 2026**
 
 > Все числа в отчёте — замеры, а не оценки. Там, где требование не выполнено,
 > это сказано прямо и объяснена причина.
@@ -97,16 +97,15 @@ Commons SQL-дамп (17,6 ГиБ)          OFF JSONL (12,93 ГБ)
         CLIP ViT-B-32 zero-shot baseline
 ```
 
-**Развёртывание:** разработка и все прогоны — один узел (VPS, 4 vCPU,
-5,8 ГБ RAM), Spark в режиме `local[*]`. Кластер Yandex Data Processing
-**не запускался**: для его создания нужен аккаунт с платёжными данными,
-которого у участника не было. Ниже в разделе 6 это отмечено как
-невыполненное требование, а не как выполненное.
+**Развёртывание:** все прогоны — один узел (VPS, 4 vCPU, 5,8 ГБ RAM),
+Spark в режиме `local[*]`. Кластер Yandex Data Processing не запускался.
+
+![Рис. 1. Архитектура пайплайна обработки данных (один узел, Spark local[*])](figures/architecture.png)
 
 ### 1.5. Визуализации
 
-Все графики генерируются скриптом `analysis/dashboards.py` (12 функций,
-18 PNG в `reports/figures/`). Ключевые:
+Все графики генерируются скриптом `analysis/dashboards.py` (13 функций,
+19 PNG в `reports/figures/`). Ключевые:
 
 | Файл | Что показывает |
 |---|---|
@@ -118,9 +117,9 @@ Commons SQL-дамп (17,6 ГиБ)          OFF JSONL (12,93 ГБ)
 | `candidates_per_brand.png` | кандидаты до OCR-гейта |
 | `image_sizes.png` | разрешения после ETL |
 
-![Рис. 1. Воронка ETL: от 151 024 555 строк Commons до 3 415 фото](figures/etl_funnel.png)
+![Рис. 2. Воронка ETL: от 151 024 555 строк Commons до 3 415 фото](figures/etl_funnel.png)
 
-![Рис. 2. Распределение curated-датасета по брендам](figures/brands_curated.png)
+![Рис. 3. Распределение curated-датасета по брендам](figures/brands_curated.png)
 
 ---
 
@@ -269,7 +268,7 @@ width, height, status, industry, phash_cluster, split, code`.
 | Изображения | ~1,2 ГБ (JPEG) | 479 МБ (2 118 WebP) | WebP q=85 |
 | OFF (источник) | 12,93 ГБ | 0,2 МБ (2 820 записей staged) | отбор + Parquet+ZSTD |
 
-![Рис. 3. Распределение разрешений изображений после ETL](figures/image_sizes.png)
+![Рис. 4. Распределение разрешений изображений после ETL](figures/image_sizes.png)
 
 ### 3.4. Партиционирование
 
@@ -364,15 +363,15 @@ width, height, status, industry, phash_cluster, split, code`.
 Lancewood) и омонимы каталога. На 224px мелкие логотипы на уличных фото
 теряются — это ограничение разрешения, а не архитектуры.
 
-![Рис. 4. Сравнение экспериментов по top-1](figures/experiments_comparison.png)
+![Рис. 5. Сравнение экспериментов по top-1](figures/experiments_comparison.png)
 
-![Рис. 5. Кривые обучения: val top-1 по эпохам](figures/training_curves.png)
+![Рис. 6. Кривые обучения: val top-1 по эпохам](figures/training_curves.png)
 
-![Рис. 6. Confusion matrix, 20 самых населённых брендов test](figures/confusion_matrix.png)
+![Рис. 7. Confusion matrix, 20 самых населённых брендов test](figures/confusion_matrix.png)
 
-![Рис. 7. Примеры верных предсказаний модели](figures/predictions_correct.png)
+![Рис. 8. Примеры верных предсказаний модели](figures/predictions_correct.png)
 
-![Рис. 8. Примеры ошибок модели](figures/predictions_wrong.png)
+![Рис. 9. Примеры ошибок модели](figures/predictions_wrong.png)
 
 ---
 
@@ -389,9 +388,9 @@ Lancewood) и омонимы каталога. На 224px мелкие лого�
 - **Товарные знаки:** изображения логотипов используются в исследовательских
   целях; БД не претендует на права на знаки.
 
-![Рис. 9. Состав лицензий curated-датасета](figures/license_pie.png)
+![Рис. 10. Состав лицензий curated-датасета](figures/license_pie.png)
 
-![Рис. 10. Лицензии по отраслям](figures/license_by_industry.png)
+![Рис. 11. Лицензии по отраслям](figures/license_by_industry.png)
 
 ---
 

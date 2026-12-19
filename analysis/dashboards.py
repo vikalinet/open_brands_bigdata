@@ -8,6 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
+from matplotlib.patches import FancyBboxPatch
 from PIL import Image
 
 FIG = Path("reports/figures")
@@ -335,7 +336,99 @@ def fig_experiments_comparison():
     plt.close()
 
 
+def fig_architecture():
+    """Схема архитектуры пайплайна обработки данных."""
+    fig, ax = plt.subplots(figsize=(14, 7.5))
+    ax.set_xlim(0, 124)
+    ax.set_ylim(0, 64)
+    ax.axis("off")
+
+    def box(x, y, w, h, text, color="#eef2f7", fs=8):
+        patch = FancyBboxPatch(
+            (x, y),
+            w,
+            h,
+            boxstyle="round,pad=0.25,rounding_size=1.2",
+            linewidth=1.2,
+            edgecolor="#4c566a",
+            facecolor=color,
+        )
+        ax.add_patch(patch)
+        ax.text(
+            x + w / 2,
+            y + h / 2,
+            text,
+            ha="center",
+            va="center",
+            fontsize=fs,
+        )
+
+    def arrow(x1, y1, x2, y2, style="->"):
+        ax.annotate(
+            "",
+            xy=(x2, y2),
+            xytext=(x1, y1),
+            arrowprops=dict(arrowstyle=style, color="#4c566a", lw=1.4),
+        )
+
+    top_y, top_h = 49, 10
+    src = "#fdf0d5"
+    etl = "#dceaf7"
+    cur = "#d8f3dc"
+    ml = "#f3e8ff"
+    out = "#ffe5e5"
+
+    box(2, top_y, 14, top_h, "Commons SQL-дамп\n17,6 ГиБ\n151 млн строк", src)
+    box(19, top_y, 15, top_h, "01 Парсинг\nAho-Corasick\n1,93 млн · 41 МБ", etl)
+    box(37, top_y, 14, top_h, "02 Канонизация\nSpark: rlike +\nwhen() · 304 288", etl)
+    box(54, top_y, 14, top_h, "03 Скачивание\nCommons API\n3 волны · 24 569", etl)
+    box(
+        71,
+        top_y,
+        15,
+        top_h,
+        "04 OCR-гейт\nRapidOCR + pHash\n2 122 фото / 124 бренда",
+        etl,
+    )
+    box(89, top_y, 15, top_h, "05 Консолидация\nParquet + ZSTD\nmetadata.parquet", cur)
+    box(107, top_y, 15, top_h, "curated/\n3 415 фото\n124 класса", cur)
+    for x1, x2 in ((16, 19), (34, 37), (51, 54), (68, 71), (86, 89), (104, 107)):
+        arrow(x1, top_y + top_h / 2, x2, top_y + top_h / 2)
+
+    box(2, 29, 14, 10, "Open Food Facts\nJSONL\n12,93 ГБ · 4,95 млн", src)
+    box(19, 29, 15, 10, "06 Spark OFF\n2 820 записей\nпартиции brand", etl)
+    arrow(16, 34, 19, 34)
+    arrow(34, 39, 89, 49)
+
+    box(2, 8, 14, 10, "Логотипы\nWikidata P154\n110 файлов", src)
+    box(20, 8, 15, 10, "pretrain\nproduct / logo\nEfficientNet-B0", ml)
+    box(38, 8, 14, 10, "finetune\n119 классов\n224px", ml)
+    box(55, 8, 14, 10, "CLIP\nViT-B-32\nzero-shot", ml)
+    box(72, 8, 17, 10, "models/ + metrics/\nS3: bm-kalinina-\nartifacts", out)
+    box(92, 8, 15, 10, "Отчёт,\nдашборды,\nпрезентация", out)
+    arrow(16, 13, 20, 13)
+    arrow(35, 13, 38, 13)
+    arrow(52, 13, 55, 13)
+    arrow(69, 13, 72, 13)
+    arrow(89, 13, 92, 13)
+    arrow(96.5, 49, 40, 18)
+    ax.text(
+        69,
+        2.5,
+        "Один узел вычислений (VPS, 4 vCPU), Spark local[*]",
+        ha="center",
+        fontsize=8,
+        style="italic",
+        color="#4a4a4a",
+    )
+
+    plt.tight_layout()
+    plt.savefig(FIG / "architecture.png", dpi=150)
+    plt.close()
+
+
 FIGURES = [
+    fig_architecture,
     fig_candidates_per_brand,
     fig_license_pie,
     fig_training_curves,

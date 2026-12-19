@@ -152,7 +152,7 @@ def convert(src, dst):
         line = raw[i]
         stripped = line.strip()
 
-        m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
+        m = re.match(r"^!\[(.*)\]\(([^)]+)\)$", stripped)
 
         if m:
             add_image(doc, m.group(1), m.group(2), base_dir)

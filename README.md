@@ -9,7 +9,7 @@ OCR-гейт и лицензионный фильтр собирают дата�
 Open Food Facts) проверен отдельно: добавление полки к уличным фото даёт
 +0,8 п.п. top-1 и **+9,8 п.п. macro-F1**.
 
-> Отчёт: `reports/report.md` / `reports/report.docx` (10 рисунков встроены).
+> Отчёт: `reports/report.md` / `reports/report.docx` (11 рисунков встроены).
 > Презентация: `reports/presentation.pptx` (7 слайдов).
 > Детальный DAG и обоснования: `dag/pipeline_dag.md`,
 > `docs/open_data_sources.md`.
@@ -31,6 +31,16 @@ Open Food Facts) проверен отдельно: добавление пол�
 | **EfficientNet-B0, 119 классов** | **top-1 0,5156 · top-5 0,6680 · macro-F1 0,4041** |
 | CLIP ViT-B-32 zero-shot (85 классов) | top-1 0,4707 · top-5 0,6406 |
 | На 38 верифицированных (clean) брендах | top-1 **0,5973** · top-5 0,7651 |
+
+### Ключевые графики
+
+![Воронка ETL: от 151 млн строк Commons до 3 415 фото](reports/figures/etl_funnel.png)
+
+![Сравнение экспериментов классификатора](reports/figures/experiments_comparison.png)
+
+![Кривые обучения](reports/figures/training_curves.png)
+
+![Состав лицензий curated-датасета](reports/figures/license_pie.png)
 
 ## 2. Бизнес-задача
 
@@ -78,6 +88,8 @@ Open Food Facts) проверен отдельно: добавление пол�
 ## 5. Архитектура и хранение
 
 Полная схема — в `reports/report.md` (§1.4) и `dag/pipeline_dag.md`.
+
+![Архитектура обработки данных (один узел, Spark local[*])](reports/figures/architecture.png)
 
 ```
 Commons SQL-дамп 17,6 ГиБ ──01 Python-поток──> Parquet+ZSTD 41 МБ (1,93 млн кандидатов)
@@ -133,7 +145,7 @@ OFF JSONL 12,93 ГБ ──06 Spark: страны+каталог──> 2 820 з
 64 классах (0,547 / 0,597) в отчёт не выносятся как невоспроизводимые.
 
 Метрики и артефакты: `data/metrics/` (JSON/CSV), графики —
-`reports/figures/` (18 PNG, генерируются `analysis/dashboards.py`),
+`reports/figures/` (19 PNG, генерируются `analysis/dashboards.py`),
 чекпойнты — `models/final/` и `models/cls/`. Архивы для сдачи —
 `dist/brand_monitoring_dataset_v2.tar.gz` (~533 МБ) и
 `dist/brand_monitoring_artifacts.tar.gz` (~47 МБ), см.
